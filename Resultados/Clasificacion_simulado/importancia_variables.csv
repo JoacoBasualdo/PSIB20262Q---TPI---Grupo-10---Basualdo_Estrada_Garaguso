@@ -1,0 +1,29 @@
+,familia,impureza,permutacion_vc,permutacion_vc_desvio,permutacion_prueba
+ocupacion_hipocampal,Hipocampo,0.1268,0.0336,0.0128,0.0329
+fraccion_hipocampal_pct,Hipocampo,0.1618,0.0248,0.0131,0.0326
+fraccion_ventricular_pct,Ventrículos,0.1544,0.0125,0.0146,0.0343
+textura3d_contraste,Textura 3D,0.0819,0.0087,0.0056,0.031
+tejido_sobre_zona,Tejido cerebral,0.1099,0.0043,0.0066,0.013
+wavelet_relativa_n1,Wavelets,0.0733,0.0027,0.0114,0.0427
+textura_contraste,Textura 2D,0.056,0.0015,0.0076,0.0294
+edad,Edad y sexo,0.0114,0.0,0.0,0.0026
+textura3d_energia,Textura 3D,0.005,0.0,0.0,0.0022
+wavelet_detalle_n2,Wavelets,0.0041,0.0,0.0,0.0005
+banda_sobre_zona_pct,Textura 2D,0.0121,0.0,0.0,0.0043
+sexo_femenino,Edad y sexo,0.0005,0.0,0.0,0.0
+asimetria_ventriculo,Ventrículos,0.0058,0.0,0.0,0.0005
+wavelet_detalle_n1,Wavelets,0.0054,-0.0001,0.0003,0.004
+asimetria_hipocampo,Hipocampo,0.0035,-0.0001,0.0003,0.0
+textura_desvio,Textura 2D,0.0065,-0.0003,0.0004,0.0004
+textura_correlacion,Textura 2D,0.0079,-0.0004,0.0009,0.0015
+textura3d_correlacion,Textura 3D,0.005,-0.0006,0.0014,0.0034
+textura3d_desvio,Textura 3D,0.0054,-0.0008,0.0016,0.0015
+textura_media,Textura 2D,0.004,-0.0011,0.0012,0.0
+banda_3d_sobre_zona_pct,Textura 3D,0.0077,-0.0012,0.0027,0.007
+textura_homogeneidad,Textura 2D,0.0131,-0.0013,0.0023,-0.0006
+wavelet_relativa_n2,Wavelets,0.0322,-0.0013,0.0021,0.0116
+textura3d_media,Textura 3D,0.0089,-0.0016,0.0027,0.0006
+textura3d_entropia,Textura 3D,0.0156,-0.0016,0.0031,0.0046
+textura_energia,Textura 2D,0.0046,-0.0016,0.0024,0.0013
+textura3d_homogeneidad,Textura 3D,0.0164,-0.0017,0.0016,0.0066
+textura_entropia,Textura 2D,0.0606,-0.0019,0.0031,0.0251

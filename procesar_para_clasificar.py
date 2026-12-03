@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 # ------------------------------- PARÁMETROS -------------------------------
-PARTE = 1                 # Joaquín = 1, Bautista = 2, Facundo = 3
+PARTE = 2                 # Joaquín = 1, Bautista = 2, Facundo = 3
 CANTIDAD_PARTES = 3
 MODO = "procesar"         # "procesar" = procesar mi parte | "juntar" = unir las 3 partes
 VISITAS_POR_SUJETO = 1    # 1 = solo la primera visita (alternativa 1 del anteproyecto)

@@ -9,3 +9,4 @@ nilearn
 PySide6
 scikit-image
 PyWavelets
+scikit-learn
