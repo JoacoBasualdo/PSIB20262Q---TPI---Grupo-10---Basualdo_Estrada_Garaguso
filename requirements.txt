@@ -8,3 +8,4 @@ scipy
 nilearn
 PySide6
 scikit-image
+PyWavelets

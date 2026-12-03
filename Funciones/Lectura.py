@@ -34,8 +34,14 @@ def leer_tamano_voxel(ruta):
     return tuple(float(z) for z in volumen.header.get_zooms()[:3])
  
 # Se fija cuantos archivos hay y los ordena para que mpr-1 quede siempre primera.
+# Acepta el formato original de OASIS (.nifti.img + .hdr) y el comprimido sin pérdida
+# (.nii.gz) que genera la extracción de la cohorte (procesar_cohorte.py). Si en una
+# carpeta están los dos, se usa el original.
 def listar_adquisiciones(carpeta_raw):
-    return sorted(glob.glob(os.path.join(carpeta_raw, "mpr-*.nifti.img")))
+    originales = sorted(glob.glob(os.path.join(carpeta_raw, "mpr-*.nifti.img")))
+    if originales:
+        return originales
+    return sorted(glob.glob(os.path.join(carpeta_raw, "mpr-*.nii.gz")))
  
 # Se lee el Excel de OASIS y se devuelve solo las filas del paciente pedido. Compara cada fila contra el ID del paciente y genera una columna de true/false
 def cargar_datos_clinicos(ruta_xlsx, paciente_id):

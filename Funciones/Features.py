@@ -6,7 +6,10 @@
 #      rígido entre visitas (visitas siguientes) -> tejido cerebral y zona intracraneal.
 #   2. Ventrículos laterales: atlas Harvard-Oxford + umbral de LCR + conectividad 3D.
 #   3. Fracción ventricular: ventrículos relativizados a la zona intracraneal.
-#   4. Textura del tejido periventricular: matriz de co-ocurrencia de grises (GLCM).
+#   4. Hipocampo: atlas probabilístico Harvard-Oxford cruzado con la máscara de tejido.
+#   5. Textura del tejido periventricular: matriz de co-ocurrencia de grises (GLCM).
+#   6. Textura 3D con control de volumen parcial (banda separada del LCR, GLCM en 13 direcciones).
+#   7. Textura por wavelets: energía de los detalles a dos escalas dentro de la misma banda.
 
 import os
 import numpy as np
@@ -229,6 +232,16 @@ def tejido_dentro_de_zona(tejido, zona, tamano_voxel, margen_mm=2.0, apertura_mm
     nucleo = erosionar(mascara, apertura_mm, tamano_voxel)
     mascara &= dilatar(nucleo, apertura_mm + 0.01, tamano_voxel)
     return componente_mas_grande(mascara)
+
+
+# Tejido cerebral con un umbral dado, con los mismos pasos que la extracción normal
+# (umbral -> tejido dentro de la zona -> apertura -> componente más grande).
+# Se usa para medir cada visita con el umbral de la PRIMERA visita ("la misma balanza")
+# y ver cuánto de la atrofia medida se debe a que el umbral cambió entre visitas.
+def tejido_con_umbral(normalizada, mascara_cabeza, mascara_intracraneal, tamano_voxel, umbral,
+                      margen_mm=2.0, apertura_mm=1.5):
+    tejido = (normalizada > umbral) & mascara_cabeza
+    return tejido_dentro_de_zona(tejido, mascara_intracraneal, tamano_voxel, margen_mm, apertura_mm)
 
 
 # =============================================================================
@@ -904,6 +917,135 @@ def fraccion_ventricular(volumen_ventricular_ml, volumen_intracraneal_ml):
 
 
 # =============================================================================
+# HIPOCAMPO
+# =============================================================================
+# El hipocampo es de las primeras estructuras que se atrofian en el Alzheimer.
+# No se segmenta "a mano" (en T1 casi no tiene borde con la amígdala), sino que se usa
+# el atlas PROBABILÍSTICO de Harvard-Oxford: para cada vóxel del MNI152 dice qué tan
+# probable es que sea hipocampo (0 a 1). Ese mapa se lleva a cada visita con la MISMA
+# transformación que se usa para los ventrículos y se cruza con la máscara de tejido:
+#
+#   volumen hipocampal = suma de (probabilidad x tejido) x volumen del vóxel
+#
+# Si el hipocampo se atrofia, en esa zona hay menos tejido (más LCR) y el volumen baja.
+# Además se calcula:
+#   - fracción hipocampal: hipocampo / zona intracraneal (como la fracción ventricular,
+#     quita el efecto del tamaño de la cabeza).
+#   - ocupación: qué parte de la zona "esperada" de hipocampo es tejido (0 a 1). No
+#     depende del tamaño del atlas proyectado, solo de cuánto tejido queda.
+
+@lru_cache(maxsize=1)
+def _atlas_hipocampo_en_mni():
+    """Mapas de probabilidad (0-1) del hipocampo izquierdo y derecho en la grilla del MNI152.
+
+    Usa el atlas Harvard-Oxford subcortical probabilístico (sub-prob-1mm), guardado en
+    Dataset/Atlas igual que el de los ventrículos. Se remuestrea al mismo template que usa
+    cargar_atlas() y se deja con el orden de ejes del código: (AP, SI, LR).
+    """
+    from nibabel.processing import resample_from_to
+    import nilearn
+    from nilearn.datasets import fetch_atlas_harvard_oxford
+
+    atlas = fetch_atlas_harvard_oxford(
+        "sub-prob-1mm",
+        data_dir=os.path.join("Dataset", "Atlas"),
+        verbose=0
+    )
+
+    imagen_atlas = atlas.maps
+    if isinstance(imagen_atlas, (str, os.PathLike)):
+        imagen_atlas = nib.load(str(imagen_atlas))
+
+    nombres = [str(nombre).strip().lower() for nombre in atlas.labels]
+    cantidad_mapas = imagen_atlas.shape[3]
+
+    # nilearn agrega "Background" como primera etiqueta, pero el archivo 4D no tiene un
+    # mapa para el fondo: el mapa de la etiqueta i es el volumen i-1.
+    desplazamiento = 1 if len(nombres) == cantidad_mapas + 1 else 0
+
+    plantilla = nib.load(os.path.join(
+        os.path.dirname(nilearn.__file__), "datasets", "data",
+        "mni_icbm152_t1_tal_nlin_sym_09a_converted.nii.gz"
+    ))
+
+    mapas = []
+    for lado in ("left hippocampus", "right hippocampus"):
+        ids = [i for i, nombre in enumerate(nombres) if nombre == lado]
+        if len(ids) != 1:
+            raise RuntimeError(
+                f"Harvard-Oxford: no se encontró la etiqueta '{lado}'. "
+                f"Etiquetas disponibles: {atlas.labels}"
+            )
+        indice = ids[0] - desplazamiento
+
+        datos = np.asarray(imagen_atlas.dataobj[..., indice], dtype=np.float32)
+        mapa = nib.Nifti1Image(datos, imagen_atlas.affine)
+
+        # Interpolación lineal (order=1): es un mapa continuo, no etiquetas.
+        regrillado = resample_from_to(mapa, (plantilla.shape, plantilla.affine), order=1)
+        probabilidad = np.asarray(regrillado.dataobj, dtype=np.float32)
+
+        # El archivo guarda porcentajes (0-100); se pasa a probabilidad (0-1).
+        if probabilidad.max() > 1.0:
+            probabilidad = probabilidad / 100.0
+        probabilidad = np.clip(probabilidad, 0.0, 1.0)
+
+        mapas.append(np.transpose(probabilidad, (1, 2, 0)).copy())
+
+    return tuple(mapas)
+
+
+def _probabilidad_hipocampo_en_paciente(volumen, tamano_voxel, transformada_atlas):
+    """Lleva los dos mapas de probabilidad del MNI152 a la grilla de la visita actual."""
+    if transformada_atlas is None:
+        raise ValueError("Falta transformada_atlas: se necesita el registro al atlas")
+
+    referencia = numpy_a_sitk(volumen, tamano_voxel)
+    proyectados = []
+    for mapa in _atlas_hipocampo_en_mni():
+        resultado = sitk.Resample(
+            numpy_a_sitk(mapa, (1.0, 1.0, 1.0)),
+            referencia,
+            transformada_atlas,
+            sitk.sitkLinear,      # lineal: se conservan los valores intermedios de probabilidad
+            0.0,
+            sitk.sitkFloat32
+        )
+        proyectados.append(np.clip(sitk.GetArrayFromImage(resultado), 0.0, 1.0))
+    return proyectados
+
+
+# Mide el hipocampo de una visita. Devuelve un diccionario con los volúmenes (ml),
+# la fracción hipocampal (%), la ocupación (0-1) y los mapas de probabilidad
+# proyectados (para la figura de control).
+def medir_hipocampo(mascara_tejido, mascara_intracraneal, tamano_voxel, transformada_atlas):
+    volumen_voxel_ml = float(np.prod(tamano_voxel)) / 1000.0
+    tejido = (mascara_tejido & mascara_intracraneal).astype(np.float32)
+
+    prob_izquierdo, prob_derecho = _probabilidad_hipocampo_en_paciente(
+        mascara_tejido.astype(np.float32), tamano_voxel, transformada_atlas
+    )
+
+    volumen_izquierdo = float(np.sum(prob_izquierdo * tejido)) * volumen_voxel_ml
+    volumen_derecho = float(np.sum(prob_derecho * tejido)) * volumen_voxel_ml
+    volumen_total = volumen_izquierdo + volumen_derecho
+
+    # Volumen "esperado" (toda la zona del atlas, sea tejido o no)
+    esperado = float(np.sum(prob_izquierdo) + np.sum(prob_derecho)) * volumen_voxel_ml
+    volumen_intracraneal = float(np.sum(mascara_intracraneal)) * volumen_voxel_ml
+
+    return {
+        "volumen_izquierdo_ml": volumen_izquierdo,
+        "volumen_derecho_ml": volumen_derecho,
+        "volumen_total_ml": volumen_total,
+        "fraccion_pct": 100.0 * volumen_total / volumen_intracraneal if volumen_intracraneal > 0 else np.nan,
+        "ocupacion": volumen_total / esperado if esperado > 0 else np.nan,
+        "probabilidad_izquierdo": prob_izquierdo,
+        "probabilidad_derecho": prob_derecho,
+    }
+
+
+# =============================================================================
 # TEXTURA DEL TEJIDO PERIVENTRICULAR
 # =============================================================================
 # Mide si el tejido que rodea a los ventrículos se vuelve más heterogéneo con el tiempo.
@@ -968,6 +1110,12 @@ def caracteristicas_textura(normalizada, mascara_banda, niveles=NIVELES_GRIS):
             continue
         glcm += glcm_corte(cuantizada[:, indice, :], mascara_corte, niveles)
 
+    return _caracteristicas_desde_glcm(glcm, normalizada, mascara_banda)
+
+
+# Calcula las características a partir de una GLCM ya armada (sirve para la 2D y la 3D).
+def _caracteristicas_desde_glcm(glcm, normalizada, mascara_banda):
+    resultado = {nombre: np.nan for nombre in CARACTERISTICAS_TEXTURA}
     if glcm.sum() == 0:
         return resultado, None
 
@@ -989,3 +1137,156 @@ def caracteristicas_textura(normalizada, mascara_banda, niveles=NIVELES_GRIS):
     resultado["media"] = float(valores.mean())
     resultado["desvio"] = float(valores.std())
     return resultado, p
+
+
+# =============================================================================
+# TEXTURA 3D CON CONTROL DE VOLUMEN PARCIAL
+# =============================================================================
+# Dos cambios respecto de la textura anterior (que se sigue calculando, para comparar):
+#
+# 1. GLCM 3D: cada vóxel se compara con sus vecinos en las 3 dimensiones, no solo con los
+#    del mismo corte axial. Un vóxel tiene 26 vecinos; como el par a-b cuenta igual que b-a,
+#    alcanza con 13 direcciones. Ya no depende de qué cortes axiales caen sobre la banda.
+#    (En OASIS los vecinos de arriba/abajo están a 1,25 mm y el resto a 1 mm.)
+#
+# 2. Control de volumen parcial: los vóxeles pegados al LCR mezclan líquido y tejido y
+#    quedan de un gris oscuro "falso", que hace parecer más heterogéneo al tejido. Además,
+#    si el ventrículo crece, cambia ese borde y la textura cambiaría por la geometría y no
+#    por el tejido. Por eso la banda empieza a 'separacion_mm' del ventrículo (de 1 a 5 mm
+#    en vez de 0 a 4) y también se sacan los vóxeles a menos de 'separacion_mm' de otras
+#    zonas grandes de LCR (asta temporal, tercer ventrículo, surcos).
+#    Los huecos chicos dentro del tejido (lesiones, ruido) NO se tratan como LCR: son parte
+#    de lo que la textura tiene que detectar.
+
+SEPARACION_VOLUMEN_PARCIAL_MM = 1.0   # separación entre el LCR y la banda
+MIN_VOXELES_LCR = 100                 # zonas oscuras más chicas que esto no se toman como LCR
+
+# 13 direcciones 3D (una de cada par opuesto), en el orden de ejes (AP, SI, LR)
+DIRECCIONES_3D = [
+    (1, 0, 0), (0, 1, 0), (0, 0, 1),
+    (1, 1, 0), (1, -1, 0), (1, 0, 1), (1, 0, -1), (0, 1, 1), (0, 1, -1),
+    (1, 1, 1), (1, 1, -1), (1, -1, 1), (1, -1, -1),
+]
+
+
+# Banda periventricular sin el borde contaminado por volumen parcial.
+def banda_periventricular_sin_borde(mascara_ventricular, mascara_tejido, mascara_intracraneal, tamano_voxel,
+                                    grosor_mm=GROSOR_BANDA_MM, separacion_mm=SEPARACION_VOLUMEN_PARCIAL_MM):
+    if mascara_ventricular is None or not np.any(mascara_ventricular):
+        return np.zeros(mascara_tejido.shape, dtype=bool)
+
+    # Cáscara de 'separacion_mm' a 'separacion_mm + grosor_mm' alrededor de los ventrículos
+    externa = dilatar(mascara_ventricular, separacion_mm + grosor_mm, tamano_voxel)
+    interna = dilatar(mascara_ventricular, separacion_mm, tamano_voxel)
+
+    # LCR: zonas oscuras grandes dentro del cráneo (las chicas se consideran parte del tejido)
+    oscuro = mascara_intracraneal & ~mascara_tejido
+    etiquetas, _ = ndimage.label(oscuro)
+    tamanos = np.bincount(etiquetas.ravel())
+    tamanos[0] = 0
+    lcr = tamanos[etiquetas] >= MIN_VOXELES_LCR
+    cerca_de_lcr = dilatar(lcr, separacion_mm, tamano_voxel)
+
+    return externa & ~interna & mascara_tejido & ~cerca_de_lcr
+
+
+# Recorta el volumen para comparar cada vóxel con su vecino en la dirección 'direccion':
+# devuelve dos "ventanas" del mismo tamaño, una con los vóxeles y otra con sus vecinos.
+def _ventanas_vecinos(direccion):
+    origen, vecino = [], []
+    for paso in direccion:
+        if paso == 1:
+            origen.append(slice(0, -1))
+            vecino.append(slice(1, None))
+        elif paso == -1:
+            origen.append(slice(1, None))
+            vecino.append(slice(0, -1))
+        else:
+            origen.append(slice(None))
+            vecino.append(slice(None))
+    return tuple(origen), tuple(vecino)
+
+
+# GLCM 3D: cuenta, en las 13 direcciones, los pares de vecinos que están los dos dentro de
+# la banda. Es simétrica (se suma la transpuesta: el par a-b cuenta igual que b-a).
+def glcm_3d(cuantizada, mascara_banda, niveles=NIVELES_GRIS):
+    glcm = np.zeros((niveles, niveles))
+    for direccion in DIRECCIONES_3D:
+        origen, vecino = _ventanas_vecinos(direccion)
+        ambos = mascara_banda[origen] & mascara_banda[vecino]
+        nivel_a = cuantizada[origen][ambos]
+        nivel_b = cuantizada[vecino][ambos]
+        glcm += np.bincount(nivel_a * niveles + nivel_b, minlength=niveles * niveles).reshape(niveles, niveles)
+    return glcm + glcm.T
+
+
+# Mismas características que caracteristicas_textura, pero con la GLCM 3D.
+def caracteristicas_textura_3d(normalizada, mascara_banda, niveles=NIVELES_GRIS):
+    if mascara_banda is None or mascara_banda.sum() < MIN_VOXELES_CORTE:
+        return {nombre: np.nan for nombre in CARACTERISTICAS_TEXTURA}, None
+    glcm = glcm_3d(cuantizar(normalizada, niveles), mascara_banda, niveles)
+    return _caracteristicas_desde_glcm(glcm, normalizada, mascara_banda)
+
+
+# =============================================================================
+# TEXTURA POR WAVELETS
+# =============================================================================
+# La GLCM compara cada vóxel solo con su vecino inmediato (1 mm): ve el granulado fino,
+# pero dentro de una mancha de varios mm los vecinos se parecen y la mancha "parece pareja".
+# La transformada wavelet mira el tejido a varias escalas. En cada nivel separa:
+#   - aproximación: la imagen suavizada (el brillo general);
+#   - detalles: los cambios de brillo a esa escala (7 subbandas en 3D, una por combinación
+#     de direcciones).
+# Con la wavelet de Haar, la aproximación son promedios y los detalles diferencias entre
+# vóxeles vecinos:
+#   nivel 1 -> cambios entre vóxeles a 1-2 mm (granulado fino)
+#   nivel 2 -> cambios entre bloques de 2-4 mm (manchas medianas, p. ej. lesiones chicas)
+# Si el tejido se vuelve más manchado, sube la energía de los detalles.
+#
+# Se usa la transformada "estacionaria" (sin submuestreo, pywt.swtn): los coeficientes
+# quedan en la misma grilla que la imagen, así se mide exactamente dentro de la banda.
+# Se aplica en una caja alrededor de la banda 3D sin borde. Afuera de la banda se pone el
+# brillo medio de la banda, para que el ventrículo o el LCR no aparezcan como "detalle".
+#
+# Características por nivel n:
+#   detalle_n  = promedio, dentro de la banda, de la suma de los cuadrados de los 7 detalles
+#   relativa_n = detalle_n / (detalle_n + energía de la aproximación): qué parte de la
+#                energía son cambios de brillo; no depende del brillo general.
+
+WAVELET = "haar"
+NIVELES_WAVELET = 2
+CARACTERISTICAS_WAVELET = [f"{tipo}_n{nivel}" for nivel in range(1, NIVELES_WAVELET + 1)
+                           for tipo in ("detalle", "relativa")]
+
+
+def caracteristicas_wavelet(normalizada, mascara_banda, niveles=NIVELES_WAVELET, wavelet=WAVELET):
+    import pywt
+
+    resultado = {nombre: np.nan for nombre in CARACTERISTICAS_WAVELET}
+    if mascara_banda is None or mascara_banda.sum() < MIN_VOXELES_CORTE:
+        return resultado
+
+    # Caja que contiene a la banda
+    indices = np.argwhere(mascara_banda)
+    caja = tuple(slice(a, b) for a, b in zip(indices.min(axis=0), indices.max(axis=0) + 1))
+    banda = mascara_banda[caja]
+    imagen = normalizada[caja].astype(np.float64)
+    imagen = np.where(banda, imagen, imagen[banda].mean())
+
+    # La transformada estacionaria pide que cada lado sea múltiplo de 2^niveles
+    multiplo = 2 ** niveles
+    relleno = [(0, (-lado) % multiplo) for lado in imagen.shape]
+    imagen = np.pad(imagen, relleno, mode="edge")
+    banda = np.pad(banda, relleno, mode="constant", constant_values=False)
+
+    # coeficientes[0] es el nivel más grueso y coeficientes[-1] el nivel 1
+    coeficientes = pywt.swtn(imagen, wavelet, level=niveles, norm=True)
+    for nivel in range(1, niveles + 1):
+        subbandas = coeficientes[-nivel]
+        aproximacion = subbandas["a" * imagen.ndim]
+        detalle = sum(c ** 2 for nombre, c in subbandas.items() if nombre != "a" * imagen.ndim)
+        energia_detalle = float(detalle[banda].mean())
+        energia_aproximacion = float((aproximacion ** 2)[banda].mean())
+        resultado[f"detalle_n{nivel}"] = energia_detalle
+        resultado[f"relativa_n{nivel}"] = energia_detalle / (energia_detalle + energia_aproximacion)
+    return resultado

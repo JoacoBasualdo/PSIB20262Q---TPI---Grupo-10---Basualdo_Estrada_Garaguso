@@ -470,3 +470,98 @@ def calcular_cambios_textura(datos, caracteristicas=("contraste", "homogeneidad"
         resumen.append(fila)
 
     return tabla, pd.DataFrame(resumen)
+# =============================================================================
+# VARIACIÓN DEL UMBRAL DE K-MEDIAS ENTRE VISITAS
+# =============================================================================
+# El umbral que separa tejido de LCR se calcula de nuevo en cada visita. Si se mueve, el
+# cerebro puede "achicarse" o "agrandarse" sin que haya cambiado nada: cambió la regla.
+# Para medir cuánto pesa eso, cada visita se midió también con el umbral de la PRIMERA
+# visita (columna volumen_tejido_umbral_fijo_ml, "la misma balanza") y se comparan las
+# tasas de atrofia de las dos formas:
+#   - si dan parecido, el cambio de umbral no está metiendo error;
+#   - si dan distinto, parte de la atrofia medida se debe al umbral.
+#
+# Para saber POR QUÉ se movió el umbral se usan los centros del k-medias (brillo medio de
+# cada clase). El umbral es el punto medio entre el centro oscuro (LCR) y el gris:
+#   umbral = (centro_oscuro + centro_gris) / 2
+# El centro de la sustancia blanca no interviene en el umbral, así que sirve de testigo:
+#   - si la blanca se mueve igual que el umbral, se aclaró u oscureció TODA la imagen y el
+#     umbral se movió con razón (el umbral fijo sería el equivocado);
+#   - si la blanca queda quieta y el umbral se mueve, el cambio viene de las clases que lo
+#     definen (por ejemplo, más LCR por atrofia cambia el promedio de la clase oscura).
+
+# Pendiente de la recta (valor vs. años) como % por año del valor de la primera visita.
+def _tasa_pct_anio(anios, valores):
+    anios = np.asarray(anios, dtype=float)
+    valores = np.asarray(valores, dtype=float)
+    validos = np.isfinite(anios) & np.isfinite(valores)
+    if validos.sum() < 2 or valores[validos][0] == 0:
+        return np.nan
+    pendiente = np.polyfit(anios[validos], valores[validos], 1)[0]
+    return 100.0 * pendiente / valores[validos][0]
+
+
+# Devuelve dos tablas:
+#   por_visita: umbral y volumen de tejido (umbral propio y umbral fijo) en cada visita.
+#   resumen:    por paciente, cuánto varió el umbral y las dos tasas de atrofia.
+def analizar_variacion_umbral(datos):
+    filas_visita = []
+    filas_resumen = []
+
+    for paciente, visitas in datos.groupby("paciente", sort=False):
+        visitas = visitas.sort_values("anios_desde_primera")
+        anios = visitas["anios_desde_primera"].to_numpy(dtype=float)
+        umbral = visitas["umbral_tejido"].to_numpy(dtype=float)
+        propio = visitas["volumen_tejido_ml"].to_numpy(dtype=float)
+        fijo = visitas["volumen_tejido_umbral_fijo_ml"].to_numpy(dtype=float)
+
+        for k, (_, fila) in enumerate(visitas.iterrows()):
+            filas_visita.append({
+                "paciente": paciente,
+                "grupo": fila["grupo"],
+                "visita": int(fila["visita"]),
+                "anios_desde_primera": anios[k],
+                "umbral_tejido": umbral[k],
+                "cambio_umbral": umbral[k] - umbral[0],
+                "volumen_tejido_ml": propio[k],
+                "volumen_tejido_umbral_fijo_ml": fijo[k],
+                "diferencia_ml": propio[k] - fijo[k],
+                "diferencia_pct": 100.0 * (propio[k] - fijo[k]) / fijo[k] if fijo[k] > 0 else np.nan,
+            })
+            for clase in ("oscuro", "gris", "blanca"):
+                columna = f"centro_{clase}"
+                if columna in visitas.columns:
+                    valores = visitas[columna].to_numpy(dtype=float)
+                    filas_visita[-1][columna] = valores[k]
+                    filas_visita[-1][f"cambio_{columna}"] = valores[k] - valores[0]
+
+        tasa_propio = _tasa_pct_anio(anios, propio)
+        tasa_fijo = _tasa_pct_anio(anios, fijo)
+        media = float(np.mean(umbral))
+        pendiente_umbral = float(np.polyfit(anios, umbral, 1)[0]) if len(umbral) >= 2 else np.nan
+
+        # Testigo: ¿el centro de la blanca acompaña al umbral? (correlación entre visitas)
+        correlacion_blanca = np.nan
+        if "centro_blanca" in visitas.columns and len(visitas) >= 3:
+            blanca = visitas["centro_blanca"].to_numpy(dtype=float)
+            if np.std(blanca) > 0 and np.std(umbral) > 0:
+                correlacion_blanca = float(np.corrcoef(umbral, blanca)[0, 1])
+
+        filas_resumen.append({
+            "paciente": paciente,
+            "grupo": visitas["grupo"].iloc[0],
+            "visitas": len(visitas),
+            "umbral_inicial": umbral[0],
+            "umbral_medio": media,
+            "umbral_desvio": float(np.std(umbral, ddof=1)) if len(umbral) >= 2 else np.nan,
+            "umbral_rango": float(umbral.max() - umbral.min()),
+            "umbral_cv_pct": 100.0 * float(np.std(umbral, ddof=1)) / media if len(umbral) >= 2 and media > 0 else np.nan,
+            "tendencia_umbral_por_anio": pendiente_umbral,
+            "tasa_atrofia_umbral_propio_pct_anio": tasa_propio,
+            "tasa_atrofia_umbral_fijo_pct_anio": tasa_fijo,
+            # Diferencia entre las dos tasas (puntos porcentuales por año): lo que "aporta" el umbral
+            "diferencia_tasas_pp_anio": tasa_propio - tasa_fijo,
+            "correlacion_umbral_blanca": correlacion_blanca,
+        })
+
+    return pd.DataFrame(filas_visita), pd.DataFrame(filas_resumen)

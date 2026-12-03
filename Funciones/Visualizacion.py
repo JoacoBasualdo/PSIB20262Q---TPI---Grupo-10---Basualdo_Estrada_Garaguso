@@ -954,3 +954,118 @@ def graficar_tasas_textura(resumen, ruta_salida, caracteristicas=("contraste", "
     fig.savefig(ruta_salida, dpi=170, bbox_inches="tight")
     plt.close(fig)
     return ruta_salida
+
+# Figura de control del hipocampo: mapa de probabilidad del atlas (ya cruzado con el
+# tejido) sobre la imagen, en los cortes donde el hipocampo es más grande.
+# Sirve para revisar que el atlas quedó sobre el lóbulo temporal medial y no corrido.
+def visualizar_hipocampo(normalizada, probabilidad_izquierdo, probabilidad_derecho,
+                         mascara_tejido, titulo, tamano_voxel=(1.0, 1.0, 1.25)):
+    probabilidad = np.maximum(probabilidad_izquierdo, probabilidad_derecho)
+    hipocampo = probabilidad * mascara_tejido      # lo que realmente se suma en el volumen
+
+    if np.any(probabilidad > 0):
+        # Sagital: centro del hipocampo izquierdo; coronal y axial: donde hay más hipocampo
+        indice_sagital = int(np.argmax(probabilidad_izquierdo.sum(axis=(0, 1))))
+        indice_coronal = int(np.argmax(probabilidad.sum(axis=(1, 2))))
+        indice_axial = int(np.argmax(probabilidad.sum(axis=(0, 2))))
+    else:
+        indice_coronal, indice_axial, indice_sagital = (dim // 2 for dim in normalizada.shape)
+
+    def cortes(volumen):
+        return [
+            np.rot90(volumen[:, :, indice_sagital]),
+            np.flipud(volumen[indice_coronal, :, :]),
+            np.flipud(volumen[:, indice_axial, :]),
+        ]
+
+    nombres = ["Sagital (hipocampo izq.)", "Coronal", "Axial"]
+    aspectos = [tamano_voxel[1] / tamano_voxel[0], tamano_voxel[1] / tamano_voxel[2],
+                tamano_voxel[0] / tamano_voxel[2]]
+
+    fig, ejes = plt.subplots(1, 3, figsize=(14, 5))
+    fig.suptitle(f"{titulo} - Hipocampo (probabilidad del atlas x tejido)")
+
+    for eje, imagen, mapa, zona, nombre, aspecto in zip(
+        ejes, cortes(normalizada), cortes(hipocampo), cortes(probabilidad), nombres, aspectos
+    ):
+        eje.imshow(imagen, cmap="gray", aspect=aspecto)
+        capa = eje.imshow(np.ma.masked_less(mapa, 0.05), cmap="autumn", vmin=0, vmax=1,
+                          alpha=0.6, aspect=aspecto)
+        # Contorno donde el atlas da 50 % de probabilidad (zona "núcleo" del hipocampo)
+        if np.any(zona >= 0.5):
+            eje.contour(zona, levels=[0.5], colors="cyan", linewidths=1)
+        eje.set_title(nombre)
+        eje.axis("off")
+
+    fig.colorbar(capa, ax=ejes, fraction=0.02, pad=0.01, label="Probabilidad de hipocampo")
+    return fig
+
+# =============================================================================
+# VARIACIÓN DEL UMBRAL DE K-MEDIAS
+# =============================================================================
+
+# Dos paneles para todos los pacientes:
+#   izquierda: umbral de cada visita respecto de la primera (si se mueve, la "balanza" cambia);
+#   derecha:   tasa de atrofia con umbral propio vs. con el umbral fijo de la primera visita.
+# Si las barras de cada paciente tienen la misma altura, el umbral no está metiendo error.
+def graficar_variacion_umbral(por_visita, resumen, ruta_salida):
+    fig, (eje_umbral, eje_tasas) = plt.subplots(1, 2, figsize=(14, 5))
+
+    for paciente, visitas in por_visita.groupby("paciente", sort=False):
+        visitas = visitas.sort_values("anios_desde_primera")
+        eje_umbral.plot(visitas["anios_desde_primera"], visitas["cambio_umbral"], marker="o",
+                        label=f"{paciente} ({visitas['grupo'].iloc[0]})")
+    eje_umbral.axhline(0, color="gray", linewidth=1, linestyle=":")
+    eje_umbral.set(xlabel="Años desde la primera visita", ylabel="Umbral - umbral de MR1",
+                   title="Variación del umbral de k-medias")
+    eje_umbral.grid(alpha=0.3)
+    eje_umbral.legend(fontsize=8)
+
+    posiciones = np.arange(len(resumen))
+    eje_tasas.bar(posiciones - 0.2, resumen["tasa_atrofia_umbral_propio_pct_anio"], width=0.4,
+                  label="Umbral propio de cada visita")
+    eje_tasas.bar(posiciones + 0.2, resumen["tasa_atrofia_umbral_fijo_pct_anio"], width=0.4,
+                  label="Umbral fijo (el de MR1)")
+    eje_tasas.set_xticks(posiciones)
+    eje_tasas.set_xticklabels([f"{p}\n{g}" for p, g in zip(resumen["paciente"], resumen["grupo"])])
+    eje_tasas.axhline(0, color="gray", linewidth=1)
+    eje_tasas.set(ylabel="Cambio del tejido cerebral (% por año)",
+                  title="Tasa de atrofia con umbral propio vs. fijo")
+    eje_tasas.grid(axis="y", alpha=0.3)
+    eje_tasas.legend(fontsize=8)
+
+    fig.tight_layout()
+    os.makedirs(os.path.dirname(ruta_salida), exist_ok=True)
+    fig.savefig(ruta_salida, dpi=170, bbox_inches="tight")
+    plt.close(fig)
+    return ruta_salida
+
+
+# Un gráfico por paciente: cambio desde MR1 del umbral y de los centros del k-medias.
+# El umbral es el punto medio entre oscuro y gris; la blanca no lo define y sirve de testigo:
+# si la blanca acompaña al umbral, cambió el brillo de toda la imagen.
+def graficar_centros_kmedias(por_visita, carpeta_salida):
+    os.makedirs(carpeta_salida, exist_ok=True)
+    rutas = []
+    curvas = [("cambio_umbral", "Umbral", "black", "-", "o"),
+              ("cambio_centro_oscuro", "Centro oscuro (LCR)", "tab:blue", "--", "s"),
+              ("cambio_centro_gris", "Centro sustancia gris", "tab:orange", "--", "^"),
+              ("cambio_centro_blanca", "Centro sustancia blanca (testigo)", "tab:green", ":", "D")]
+    for paciente, visitas in por_visita.groupby("paciente", sort=False):
+        visitas = visitas.sort_values("anios_desde_primera")
+        fig, eje = plt.subplots(figsize=(9, 5))
+        for columna, nombre, color, estilo, marcador in curvas:
+            if columna in visitas.columns:
+                eje.plot(visitas["anios_desde_primera"], visitas[columna], color=color,
+                         linestyle=estilo, marker=marcador, label=nombre)
+        eje.axhline(0, color="gray", linewidth=1, linestyle=":")
+        eje.set(xlabel="Años desde la primera visita", ylabel="Cambio respecto de MR1 (intensidad normalizada)",
+                title=f"Umbral y centros del k-medias - {paciente} ({visitas['grupo'].iloc[0]})")
+        eje.grid(alpha=0.3)
+        eje.legend(fontsize=8)
+        fig.tight_layout()
+        ruta = os.path.join(carpeta_salida, f"centros_kmedias_{paciente}.png")
+        fig.savefig(ruta, dpi=170, bbox_inches="tight")
+        plt.close(fig)
+        rutas.append(ruta)
+    return rutas

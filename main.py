@@ -60,17 +60,21 @@ import SimpleITK as sitk
 from Funciones.Lectura import cargar_datos_clinicos, buscar_carpeta_visita, listar_adquisiciones, leer_tamano_voxel, cargar_volumen_nifti
 from Funciones.Procesamiento import promediar_adquisiciones, filtro_mediana, corregir_bias_field, normalizar_intensidad
 from Funciones.Features import (mascara_cerebro, mascara_cerebro_seguimiento, volumen_ml, segmentar_ventriculos, fraccion_ventricular,
-                                banda_periventricular, caracteristicas_textura, GROSOR_BANDA_MM)
+                                banda_periventricular, caracteristicas_textura, GROSOR_BANDA_MM,
+                                medir_hipocampo, banda_periventricular_sin_borde, caracteristicas_textura_3d,
+                                SEPARACION_VOLUMEN_PARCIAL_MM, caracteristicas_wavelet,
+                                tejido_con_umbral)
 from Funciones.Interpretacion import (calcular_evolucion, resumir_pacientes, calcular_cambios_ventriculares, analizar_evolucion_clinica,
-                                      calcular_cambios_textura)
+                                      calcular_cambios_textura, analizar_variacion_umbral)
 from Funciones.Validacion import (concordancia_oasis, imprimir_concordancia_oasis, test_retest, imprimir_test_retest,
                                   validacion_mrbrains, imprimir_validacion_mrbrains)
 from Funciones.Visualizacion import (visualizar_planos_ortogonales, graficar_histogramas_visitas, visualizar_mascaras,
                                      graficar_histograma_umbral, visualizar_ventriculos, visualizar_comparacion_ventricular,
                                      guardar_graficos_evolucion, graficar_evolucion_ventricular, graficar_fraccion_ventricular,
                                      graficar_analisis_clinico, graficar_concordancia_oasis,
-                                     graficar_histograma_bias, visualizar_banda_textura, graficar_glcm,
-                                     graficar_evolucion_textura, graficar_tasas_textura)
+                                     graficar_histograma_bias, visualizar_banda_textura, graficar_glcm, visualizar_hipocampo,
+                                     graficar_evolucion_textura, graficar_tasas_textura, graficar_variacion_umbral,
+                                     graficar_centros_kmedias)
 from Funciones import Reporte
 
 RUTA_DATASET = "Dataset"
@@ -103,7 +107,9 @@ ETAPAS = ["Lectura", "Procesamiento", "Features", "Interpretación", "Validació
 
 # Procesa todas las visitas de un paciente: acondicionamiento, extracción del cerebro y
 # volúmenes. Genera un PDF con las figuras y devuelve una lista con una fila por visita.
-def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pdf=True):
+# generar_figuras=False: no arma ninguna figura (modo cohorte, procesar_cohorte.py). Las
+# mediciones son exactamente las mismas; solo se ahorra tiempo y memoria.
+def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pdf=True, generar_figuras=True):
     Reporte.iniciar_registro()
     filas = []
 
@@ -112,7 +118,7 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
     Reporte.agregar_subtitulo(f"Datos clínicos - {paciente_id}")
     Reporte.imprimir_datos_clinicos(datos)
 
-    falta_mostrar_original = True
+    falta_mostrar_original = generar_figuras
     referencia = None  # datos de la primera visita (ver más abajo), contra la que se registran las demás
     valores_histograma = []
     nombres_histograma = []
@@ -161,12 +167,13 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
         for ruta, (rotacion, traslacion) in zip(rutas[1:], movimientos):
             print(f"  {os.path.basename(ruta)}: rotación máx = {rotacion:.2f}°, traslación = {traslacion:.2f} mm")
 
-        fig = visualizar_planos_ortogonales(
-            promedio,
-            titulo=f"{mri_id} - Promedio de {len(rutas)} adquisiciones",
-            tamano_voxel=tamano_voxel
-        )
-        Reporte.agregar_figura(fig)
+        if generar_figuras:
+            fig = visualizar_planos_ortogonales(
+                promedio,
+                titulo=f"{mri_id} - Promedio de {len(rutas)} adquisiciones",
+                tamano_voxel=tamano_voxel
+            )
+            Reporte.agregar_figura(fig)
 
         corregida, bias, mascara = corregir_bias_field(promedio, tamano_voxel)
         bias_min, bias_max = np.percentile(bias[mascara], [1, 99])
@@ -175,18 +182,19 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
         print("Corrección de bias field (N4):")
         print(f"  El bias varía entre {bias_min:.2f} y {bias_max:.2f} dentro de la cabeza")
 
-        fig_corregida = visualizar_planos_ortogonales(
-            corregida,
-            titulo=f"{mri_id} - Promedio corregido por bias field (N4)",
-            tamano_voxel=tamano_voxel
-        )
-        Reporte.agregar_figura(fig_corregida)
+        if generar_figuras:
+            fig_corregida = visualizar_planos_ortogonales(
+                corregida,
+                titulo=f"{mri_id} - Promedio corregido por bias field (N4)",
+                tamano_voxel=tamano_voxel
+            )
+            Reporte.agregar_figura(fig_corregida)
 
-        fig_histograma_bias = graficar_histograma_bias(
-            promedio[mascara], corregida[mascara],
-            titulo=f"{mri_id} - Histograma de la cabeza antes y después de N4"
-        )
-        Reporte.agregar_figura(fig_histograma_bias)
+            fig_histograma_bias = graficar_histograma_bias(
+                promedio[mascara], corregida[mascara],
+                titulo=f"{mri_id} - Histograma de la cabeza antes y después de N4"
+            )
+            Reporte.agregar_figura(fig_histograma_bias)
 
         normalizada, valor_bajo, valor_alto = normalizar_intensidad(corregida, mascara)
 
@@ -195,12 +203,13 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
         print(f"  Valor llevado a 0: {valor_bajo:.1f}")
         print(f"  Valor llevado a 1: {valor_alto:.1f}")
 
-        fig_normalizada = visualizar_planos_ortogonales(
-            normalizada,
-            titulo=f"{mri_id} - Corregida y normalizada",
-            tamano_voxel=tamano_voxel
-        )
-        Reporte.agregar_figura(fig_normalizada)
+        if generar_figuras:
+            fig_normalizada = visualizar_planos_ortogonales(
+                normalizada,
+                titulo=f"{mri_id} - Corregida y normalizada",
+                tamano_voxel=tamano_voxel
+            )
+            Reporte.agregar_figura(fig_normalizada)
 
         # ---- Extracción del cerebro (skull stripping) ----
         Reporte.marcar_etapa(ETAPAS[2])
@@ -223,6 +232,7 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
                 "intracraneal": mascara_intracraneal,
                 "tamano_voxel": tamano_voxel,
                 "transformada_atlas": transformada_atlas,
+                "umbral": umbral,
             }
             origen_zona = "atlas MNI152 (registro afín)"
             corr = 1.0  # la primera visita es la referencia: no se registra contra nada
@@ -242,6 +252,17 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
         fila = datos[datos["MRI ID"] == mri_id].iloc[0]
         etiv_ml = fila["eTIV"]  # en el Excel está en cm^3 = ml
         nwbv_propio = volumen_tejido / etiv_ml
+
+        # Mismo cerebro medido con el umbral de la primera visita ("la misma balanza").
+        # Si la atrofia con umbral fijo se parece a la de umbral propio, el cambio de umbral
+        # entre visitas no está metiendo error. En la primera visita las dos coinciden.
+        if referencia["mri_id"] == mri_id:
+            volumen_tejido_umbral_fijo = volumen_tejido
+        else:
+            mascara_tejido_fijo = tejido_con_umbral(
+                normalizada, mascara, mascara_intracraneal, tamano_voxel, referencia["umbral"]
+            )
+            volumen_tejido_umbral_fijo = volumen_ml(mascara_tejido_fijo, tamano_voxel)
 
         # ---- Segmentación preliminar de los ventrículos laterales ----
         mascara_ventricular, info_ventricular = segmentar_ventriculos(
@@ -266,6 +287,18 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
         )
         print(f"  Máscara 3D guardada en: {ruta_mascara_ventricular}")
 
+        # ---- Volumen del hipocampo ----
+        # Atlas probabilístico proyectado con la misma transformación que los ventrículos,
+        # cruzado con la máscara de tejido (más LCR en la zona -> menos volumen).
+        hipocampo = medir_hipocampo(mascara_tejido, mascara_intracraneal, tamano_voxel, transformada_atlas)
+        print()
+        print("Hipocampo (atlas probabilístico Harvard-Oxford x tejido):")
+        print(f"  Izquierdo: {hipocampo['volumen_izquierdo_ml']:.2f} ml    "
+              f"Derecho: {hipocampo['volumen_derecho_ml']:.2f} ml    "
+              f"Total: {hipocampo['volumen_total_ml']:.2f} ml")
+        print(f"  Fracción hipocampal (hipocampo / zona intracraneal): {hipocampo['fraccion_pct']:.3f}%")
+        print(f"  Ocupación (parte de la zona del atlas que es tejido): {hipocampo['ocupacion']:.3f}")
+
         # ---- Textura del tejido periventricular ----
         # La banda sale de las máscaras (dónde medir); la textura, de la imagen normalizada.
         mascara_banda = banda_periventricular(mascara_ventricular, mascara_tejido, tamano_voxel)
@@ -279,6 +312,32 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
         if glcm is None:
             print("  AVISO: la banda tiene muy pocos vóxeles (¿falló la segmentación ventricular?). "
                   "La textura queda sin calcular.")
+
+        # ---- Textura 3D con control de volumen parcial ----
+        # Banda separada del LCR (sin vóxeles mezcla) y GLCM con vecinos en las 3 dimensiones.
+        mascara_banda_3d = banda_periventricular_sin_borde(
+            mascara_ventricular, mascara_tejido, mascara_intracraneal, tamano_voxel
+        )
+        textura_3d, glcm_3d = caracteristicas_textura_3d(normalizada, mascara_banda_3d)
+        volumen_banda_3d = volumen_ml(mascara_banda_3d, tamano_voxel)
+        print()
+        print(f"Textura 3D sin borde (banda de {SEPARACION_VOLUMEN_PARCIAL_MM:.0f} a "
+              f"{SEPARACION_VOLUMEN_PARCIAL_MM + GROSOR_BANDA_MM:.0f} mm, lejos del LCR):")
+        print(f"  Volumen de la banda: {volumen_banda_3d:.1f} ml")
+        print(f"  {'':14s}{'2D (antes)':>12s}{'3D sin borde':>14s}")
+        for nombre in textura:
+            print(f"  {nombre.capitalize():14s}{textura[nombre]:12.4f}{textura_3d[nombre]:14.4f}")
+        if glcm_3d is None:
+            print("  AVISO: la banda 3D tiene muy pocos vóxeles. La textura 3D queda sin calcular.")
+
+        # ---- Textura por wavelets (misma banda 3D sin borde) ----
+        # Energía de los cambios de brillo a dos escalas: nivel 1 (1-2 mm) y nivel 2 (2-4 mm).
+        wavelet = caracteristicas_wavelet(normalizada, mascara_banda_3d)
+        print()
+        print("Textura por wavelets (Haar, banda 3D sin borde):")
+        for nivel, escala in ((1, "1-2 mm"), (2, "2-4 mm")):
+            print(f"  Nivel {nivel} ({escala}): energía de detalle = {wavelet[f'detalle_n{nivel}']:.3e}    "
+                  f"relativa = {wavelet[f'relativa_n{nivel}']:.3e}")
 
         # Para la figura comparativa se guardan MR1 y la última visita procesada.
         # 'transformada_visitas' viene de Features.py y lleva la visita actual a MR1.
@@ -306,6 +365,9 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
         print(f"  Centros de las clases (k-medias): {', '.join(f'{c:.3f}' for c in centros)}")
         print(f"  Umbral tejido / oscuro: {umbral:.3f}")
         print(f"  Volumen de tejido cerebral (gris + blanca): {volumen_tejido:.1f} ml")
+        print(f"  Volumen de tejido con el umbral de {referencia['mri_id']} "
+              f"({referencia['umbral']:.3f}): {volumen_tejido_umbral_fijo:.1f} ml "
+              f"(diferencia: {volumen_tejido - volumen_tejido_umbral_fijo:+.1f} ml)")
         print(f"  Volumen intracraneal segmentado: {volumen_intracraneal:.1f} ml")
         print(f"  nWBV propio (tejido / eTIV de OASIS): {nwbv_propio:.3f}    nWBV de OASIS: {fila['nWBV']:.3f}")
 
@@ -340,43 +402,71 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
             "estado_ventricular": info_ventricular["estado"],
             "ruta_mascara_ventricular": ruta_mascara_ventricular,
             "umbral_tejido": round(float(umbral), 4),
+            "volumen_tejido_umbral_fijo_ml": round(volumen_tejido_umbral_fijo, 1),
+            # Brillo medio de cada clase del k-medias (el umbral es el punto medio entre
+            # oscuro y gris). Sirven para ver POR QUÉ se movió el umbral entre visitas.
+            "centro_oscuro": round(float(centros[0]), 4),
+            "centro_gris": round(float(centros[1]), 4),
+            "centro_blanca": round(float(centros[2]), 4),
             "correlacion_registro": round(corr, 4),
+            "volumen_hipocampo_izquierdo_ml": round(hipocampo["volumen_izquierdo_ml"], 2),
+            "volumen_hipocampo_derecho_ml": round(hipocampo["volumen_derecho_ml"], 2),
+            "volumen_hipocampo_ml": round(hipocampo["volumen_total_ml"], 2),
+            "fraccion_hipocampal_pct": round(hipocampo["fraccion_pct"], 4),
+            "ocupacion_hipocampal": round(hipocampo["ocupacion"], 4),
             "volumen_banda_ml": round(volumen_banda, 1),
             **{f"textura_{nombre}": round(valor, 4) for nombre, valor in textura.items()},
+            "volumen_banda_3d_ml": round(volumen_banda_3d, 1),
+            **{f"textura3d_{nombre}": round(valor, 4) for nombre, valor in textura_3d.items()},
+            **{f"wavelet_{nombre}": float(f"{valor:.4g}") for nombre, valor in wavelet.items()},
         })
 
-        fig_cerebro = visualizar_mascaras(
-            normalizada,
-            [mascara_tejido, mascara_intracraneal],
-            titulo=f"{mri_id} - Extracción del cerebro",
-            tamano_voxel=tamano_voxel,
-            nombres=["Tejido cerebral", "Intracraneal"]
-        )
-        Reporte.agregar_figura(fig_cerebro)
+        if generar_figuras:
+            fig_cerebro = visualizar_mascaras(
+                normalizada,
+                [mascara_tejido, mascara_intracraneal],
+                titulo=f"{mri_id} - Extracción del cerebro",
+                tamano_voxel=tamano_voxel,
+                nombres=["Tejido cerebral", "Intracraneal"]
+            )
+            Reporte.agregar_figura(fig_cerebro)
 
-        fig_ventriculos = visualizar_ventriculos(
-            normalizada, mascara_ventricular, mri_id, tamano_voxel
-        )
-        Reporte.agregar_figura(fig_ventriculos)
+            fig_ventriculos = visualizar_ventriculos(
+                normalizada, mascara_ventricular, mri_id, tamano_voxel
+            )
+            Reporte.agregar_figura(fig_ventriculos)
 
-        fig_banda = visualizar_banda_textura(
-            normalizada, mascara_ventricular, mascara_banda, mri_id, tamano_voxel
-        )
-        Reporte.agregar_figura(fig_banda)
+            fig_hipocampo = visualizar_hipocampo(
+                normalizada, hipocampo["probabilidad_izquierdo"], hipocampo["probabilidad_derecho"],
+                mascara_tejido, mri_id, tamano_voxel
+            )
+            Reporte.agregar_figura(fig_hipocampo)
 
-        # La GLCM se muestra solo en la primera visita procesada, para explicar qué se mide
-        if glcm is not None and falta_mostrar_original:
-            Reporte.agregar_figura(graficar_glcm(glcm, titulo=f"{mri_id} - GLCM de la banda periventricular"))
+            fig_banda = visualizar_banda_textura(
+                normalizada, mascara_ventricular, mascara_banda, mri_id, tamano_voxel
+            )
+            Reporte.agregar_figura(fig_banda)
 
-        fig_umbral = graficar_histograma_umbral(
-            normalizada[mascara], umbral, centros,
-            titulo=f"{mri_id} - Histograma de la cabeza y umbral de tejido"
-        )
-        Reporte.agregar_figura(fig_umbral)
+            fig_banda_3d = visualizar_banda_textura(
+                normalizada, mascara_ventricular, mascara_banda_3d,
+                f"{mri_id} (banda sin borde, textura 3D)", tamano_voxel
+            )
+            Reporte.agregar_figura(fig_banda_3d)
+
+            # La GLCM se muestra solo en la primera visita procesada, para explicar qué se mide
+            if glcm is not None and falta_mostrar_original:
+                Reporte.agregar_figura(graficar_glcm(glcm, titulo=f"{mri_id} - GLCM de la banda periventricular"))
+
+            fig_umbral = graficar_histograma_umbral(
+                normalizada[mascara], umbral, centros,
+                titulo=f"{mri_id} - Histograma de la cabeza y umbral de tejido"
+            )
+            Reporte.agregar_figura(fig_umbral)
 
         Reporte.marcar_etapa(ETAPAS[1])
-        valores_histograma.append((corregida[mascara], normalizada[mascara]))
-        nombres_histograma.append(mri_id)
+        if generar_figuras:
+            valores_histograma.append((corregida[mascara], normalizada[mascara]))
+            nombres_histograma.append(mri_id)
 
         if falta_mostrar_original:
             print(f"  Vóxeles dentro de la máscara de la cabeza: {mascara.mean() * 100:.1f}% del volumen")
@@ -415,7 +505,8 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
 
     # Comparación visual sobre exactamente los mismos cortes anatómicos.
     # La última visita se remuestrea en la grilla de MR1 con el registro ya calculado.
-    if (primera_visita_ventricular is not None
+    if (generar_figuras
+            and primera_visita_ventricular is not None
             and ultima_visita_ventricular is not None
             and ultima_visita_ventricular["id"] != primera_visita_ventricular["id"]):
         fig_comparacion = visualizar_comparacion_ventricular(
@@ -517,6 +608,35 @@ def interpretar(datos, carpeta_resultados=RUTA_RESULTADOS, al_guardar_grafico=No
             ruta = graficar_tasas_textura(textura_resumen, os.path.join(carpeta_graficos, "tasas_textura_pacientes.png"))
             print(f"Gráfico de tasas de textura guardado en: {ruta}")
             rutas_graficos.append(ruta)
+
+    # Variación del umbral de k-medias: ¿cuánto de la atrofia se debe a que cambió el umbral?
+    if "volumen_tejido_umbral_fijo_ml" in datos.columns:
+        umbral_visitas, umbral_resumen = analizar_variacion_umbral(datos)
+        ruta_umbral = os.path.join(carpeta_resultados, "variacion_umbral.csv")
+        ruta_resumen_umbral = os.path.join(carpeta_resultados, "resumen_variacion_umbral.csv")
+        umbral_visitas.to_csv(ruta_umbral, index=False)
+        umbral_resumen.to_csv(ruta_resumen_umbral, index=False)
+        print("\n========== VARIACIÓN DEL UMBRAL DE K-MEDIAS ==========")
+        columnas = ["paciente", "umbral_inicial", "umbral_rango", "umbral_cv_pct",
+                    "tasa_atrofia_umbral_propio_pct_anio", "tasa_atrofia_umbral_fijo_pct_anio",
+                    "diferencia_tasas_pp_anio"]
+        print(umbral_resumen[columnas].round(4).to_string(index=False))
+        print("Si las dos tasas de atrofia son parecidas, el cambio de umbral entre visitas no "
+              "está metiendo error en el volumen cerebral.")
+        print(f"Tablas guardadas en: {ruta_umbral} y {ruta_resumen_umbral}")
+        ruta = graficar_variacion_umbral(umbral_visitas, umbral_resumen,
+                                         os.path.join(carpeta_graficos, "variacion_umbral.png"))
+        print(f"Gráfico de variación del umbral guardado en: {ruta}")
+        rutas_graficos.append(ruta)
+        if "centro_gris" in umbral_visitas.columns:
+            print("\nCentros del k-medias: cambio desde MR1 (si la blanca acompaña al umbral, "
+                  "se aclaró/oscureció toda la imagen y el umbral se movió con razón):")
+            columnas = ["paciente", "visita", "cambio_umbral", "cambio_centro_oscuro",
+                        "cambio_centro_gris", "cambio_centro_blanca"]
+            print(umbral_visitas[columnas].round(4).to_string(index=False))
+            for ruta in graficar_centros_kmedias(umbral_visitas, carpeta_graficos):
+                print(f"Gráfico de centros del k-medias guardado en: {ruta}")
+                rutas_graficos.append(ruta)
 
     # Análisis morfológico-clínico: compara volúmenes, nWBV, CDR y MMSE.
     detalle_clinico, resumen_clinico = analizar_evolucion_clinica(datos)

@@ -25,7 +25,9 @@
 
 import os
 import sys
+import shutil
 import tarfile
+import tempfile
 import time
 import urllib.request
 import pandas as pd
@@ -230,3 +232,90 @@ def diagnostico():
         print(f"{nombre}: {os.path.isfile(ruta)}")
 
     print("=======================\n")
+
+
+# =============================================================================
+# EXTRACCIÓN COMPRIMIDA PARA LA COHORTE (la usa procesar_cohorte.py)
+# =============================================================================
+# Extrae SOLO las visitas pedidas (por ejemplo, la MR1 de 50 sujetos) y guarda cada
+# adquisición como .nii.gz: compresión SIN PÉRDIDA (gzip). La imagen queda idéntica vóxel
+# por vóxel (se verifica al guardar) y ocupa bastante menos que el .img original.
+# Las carpetas quedan con la misma estructura que espera main.py:
+#   Dataset/OAS2_RAW_PART1/OAS2_XXXX_MR1/RAW/mpr-1.nii.gz
+# Si una visita ya está extraída (en .nifti.img o .nii.gz), no se toca.
+
+# Junta el .hdr y el .img de una adquisición, la guarda como .nii.gz y verifica que no
+# cambió ningún vóxel. Devuelve (bytes originales, bytes comprimidos).
+def _guardar_comprimido(contenido, salida):
+    import numpy as np
+    import nibabel as nib
+
+    os.makedirs(os.path.dirname(salida), exist_ok=True)
+    with tempfile.TemporaryDirectory() as temporal:
+        for extension, datos in contenido.items():
+            with open(os.path.join(temporal, f"mpr.nifti.{extension}"), "wb") as archivo:
+                archivo.write(datos)
+        original = nib.load(os.path.join(temporal, "mpr.nifti.img"))
+        comprimida = nib.Nifti1Image.from_image(original)
+        ruta_temporal = os.path.join(temporal, "mpr.nii.gz")
+        nib.save(comprimida, ruta_temporal)
+
+        # Verificación: mismos vóxeles y mismo tamaño de vóxel (sin pérdida)
+        releida = nib.load(ruta_temporal)
+        if not (np.array_equal(np.asanyarray(original.dataobj), np.asanyarray(releida.dataobj))
+                and np.allclose(original.header.get_zooms()[:3], releida.header.get_zooms()[:3])):
+            raise RuntimeError(f"La compresión cambió la imagen: {salida}")
+
+        tamano_comprimido = os.path.getsize(ruta_temporal)
+        shutil.move(ruta_temporal, salida)
+    return sum(len(d) for d in contenido.values()), tamano_comprimido
+
+
+def extraer_visitas_comprimidas(ruta_tar, mri_ids, destino=RUTA_DATASET):
+    mri_ids = set(mri_ids)
+    ultimo_paciente = max(m.split("_MR")[0] for m in mri_ids)
+    pendientes = {}
+    total_original = total_comprimido = guardadas = 0
+
+    print(f"\nLeyendo {os.path.basename(ruta_tar)} (se recorre de corrido, puede tardar varios minutos)")
+    with open(ruta_tar, "rb") as fuente:
+        flujo = _Progreso(fuente, os.path.getsize(ruta_tar), cada_mb=500)
+        with tarfile.open(fileobj=flujo, mode="r|gz") as tar:
+            for miembro in tar:
+                partes = miembro.name.split("/")
+                visita = next((p for p in partes if p.startswith("OAS2_") and "_MR" in p), None)
+                if visita is None:
+                    continue
+
+                if visita not in mri_ids:
+                    if CORTAR_AL_TERMINAR and visita.split("_MR")[0] > ultimo_paciente:
+                        print(f"  Se pasó {ultimo_paciente}: se deja de leer esta parte.")
+                        break
+                    continue
+
+                nombre = partes[-1]                       # ej: mpr-1.nifti.img
+                if not (miembro.isfile() and nombre.startswith("mpr-")
+                        and nombre.endswith((".nifti.img", ".nifti.hdr"))):
+                    continue
+
+                base = nombre[:-len(".nifti.img")]       # ej: mpr-1
+                carpeta = os.path.join(destino, *partes[:-1])
+                salida = os.path.join(carpeta, base + ".nii.gz")
+                if os.path.exists(salida) or os.path.exists(os.path.join(carpeta, base + ".nifti.img")):
+                    continue                              # ya extraída
+
+                clave = (carpeta, base)
+                pendientes.setdefault(clave, {})[nombre.rsplit(".", 1)[1]] = tar.extractfile(miembro).read()
+                if len(pendientes[clave]) == 2:           # ya están el .hdr y el .img
+                    original, comprimido = _guardar_comprimido(pendientes.pop(clave), salida)
+                    total_original += original
+                    total_comprimido += comprimido
+                    guardadas += 1
+                    print(f"  + {visita}/{base}.nii.gz  ({original / 1024 ** 2:.1f} MB -> "
+                          f"{comprimido / 1024 ** 2:.1f} MB)", flush=True)
+
+    if guardadas:
+        print(f"  Adquisiciones guardadas: {guardadas}  |  {total_original / 1024 ** 3:.2f} GB -> "
+              f"{total_comprimido / 1024 ** 3:.2f} GB (tasa de compresión "
+              f"{total_original / total_comprimido:.2f}:1)")
+    return guardadas, total_original, total_comprimido

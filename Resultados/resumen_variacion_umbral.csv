@@ -1,0 +1,2 @@
+paciente,grupo,visitas,umbral_inicial,umbral_medio,umbral_desvio,umbral_rango,umbral_cv_pct,tendencia_umbral_por_anio,tasa_atrofia_umbral_propio_pct_anio,tasa_atrofia_umbral_fijo_pct_anio,diferencia_tasas_pp_anio
+OAS2_0070,Nondemented,5,0.1887,0.19178,0.003970768187643286,0.009999999999999981,2.0704808570462436,0.0012080075631065912,-0.05225459488299404,0.17927773826448007,-0.23153233314747412
