@@ -1,0 +1,61 @@
+semilla,modelo,auc_prueba,exactitud_prueba
+42,Random forest,0.7104,0.6333
+42,Random forest + PCA,0.733,0.6
+42,MLP,0.7873,0.6667
+42,MLP + PCA,0.7376,0.6333
+42,Referencia: edad,0.5045,0.5333
+42,Referencia: edad + nWBV,0.5339,0.6
+43,Random forest,0.7014,0.6333
+43,Random forest + PCA,0.7873,0.6
+43,MLP,0.7964,0.7333
+43,MLP + PCA,0.7783,0.6667
+43,Referencia: edad,0.319,0.5667
+43,Referencia: edad + nWBV,0.6199,0.6
+44,Random forest,0.7602,0.6667
+44,Random forest + PCA,0.7104,0.6667
+44,MLP,0.8009,0.7667
+44,MLP + PCA,0.8643,0.8
+44,Referencia: edad,0.4299,0.4667
+44,Referencia: edad + nWBV,0.6787,0.6667
+45,Random forest,0.8914,0.7333
+45,Random forest + PCA,0.7828,0.7333
+45,MLP,0.8326,0.7
+45,MLP + PCA,0.8778,0.7667
+45,Referencia: edad,0.4932,0.5667
+45,Referencia: edad + nWBV,0.7262,0.6333
+46,Random forest,0.733,0.6
+46,Random forest + PCA,0.8326,0.7667
+46,MLP,0.8145,0.6667
+46,MLP + PCA,0.8145,0.7
+46,Referencia: edad,0.2896,0.5667
+46,Referencia: edad + nWBV,0.7104,0.7
+47,Random forest,0.819,0.7
+47,Random forest + PCA,0.8643,0.8333
+47,MLP,0.8552,0.8333
+47,MLP + PCA,0.819,0.8
+47,Referencia: edad,0.3982,0.6
+47,Referencia: edad + nWBV,0.7059,0.6333
+48,Random forest,0.8507,0.7
+48,Random forest + PCA,0.8326,0.7
+48,MLP,0.8914,0.8667
+48,MLP + PCA,0.8778,0.8
+48,Referencia: edad,0.5747,0.5667
+48,Referencia: edad + nWBV,0.8869,0.8667
+49,Random forest,0.8914,0.8
+49,Random forest + PCA,0.8914,0.7333
+49,MLP,0.9774,0.9
+49,MLP + PCA,0.9593,0.8667
+49,Referencia: edad,0.5792,0.5667
+49,Referencia: edad + nWBV,0.81,0.7333
+50,Random forest,0.8235,0.7333
+50,Random forest + PCA,0.8145,0.6667
+50,MLP,0.7738,0.7333
+50,MLP + PCA,0.7738,0.7333
+50,Referencia: edad,0.5588,0.5667
+50,Referencia: edad + nWBV,0.7511,0.7667
+51,Random forest,0.6652,0.6333
+51,Random forest + PCA,0.7902,0.7
+51,MLP,0.75,0.7333
+51,MLP + PCA,0.7768,0.7
+51,Referencia: edad,0.308,0.5333
+51,Referencia: edad + nWBV,0.692,0.7

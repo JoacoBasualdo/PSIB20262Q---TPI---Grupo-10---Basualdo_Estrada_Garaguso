@@ -1,0 +1,4 @@
+modelo,mediana_Nondemented,mediana_Converted,mediana_Demented,p_converted_vs_sanos,p_converted_vs_dementes
+Referencia: edad,0.4378,0.4173,0.439,0.4263,0.4046
+Random forest,0.2226,0.4213,0.6712,0.4095,0.0052
+MLP,0.2409,0.3063,0.5936,0.1804,0.0002
