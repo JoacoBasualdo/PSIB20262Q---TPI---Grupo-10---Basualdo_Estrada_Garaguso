@@ -171,3 +171,30 @@ def normalizar_intensidad(volumen, mascara, percentil_inferior=1, percentil_supe
     normalizada = np.clip(normalizada, 0, 1)
     normalizada[~mascara] = 0
     return normalizada, valor_bajo, valor_alto
+
+# =============================================================================
+# FILTRADO VENTRICULAR Y SIMULACIÓN DE RUIDO
+# =============================================================================
+
+def suavizar_para_ventriculos(imagen, tamano_voxel, filtro="gaussiano",
+                              sigma_mm=0.6, tamano_mediana=3):
+    """Suavizado previo a la umbralización ventricular."""
+    imagen = np.asarray(imagen, dtype=np.float32)
+    if filtro == "sin_filtro":
+        return imagen
+    if filtro == "gaussiano":
+        if not np.isfinite(sigma_mm) or sigma_mm < 0:
+            raise ValueError("sigma_mm debe ser no negativo y finito")
+        return filtro_gaussiano(imagen, tamano_voxel, sigma_mm)
+    if filtro == "mediana":
+        if not isinstance(tamano_mediana, (int, np.integer)) or tamano_mediana < 1 or tamano_mediana % 2 == 0:
+            raise ValueError("tamano_mediana debe ser un entero impar positivo")
+        return filtro_mediana(imagen, tamano_mediana)
+    raise ValueError(f"Filtro desconocido: {filtro}")
+
+
+def ruido_rician(imagen, sigma, rng):
+    """Modelo Rician de magnitud con dos componentes gaussianas independientes."""
+    real = imagen + rng.normal(0, sigma, imagen.shape)
+    imag = rng.normal(0, sigma, imagen.shape)
+    return np.hypot(real, imag).astype(np.float32)

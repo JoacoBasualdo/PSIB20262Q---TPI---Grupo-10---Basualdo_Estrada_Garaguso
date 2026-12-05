@@ -22,8 +22,10 @@
 #      tercero y cuarto); nuestro método mide solo los laterales.
 
 import os
+from pathlib import Path
 import glob
 import numpy as np
+from scipy import ndimage
 import pandas as pd
 import nibabel as nib
 import SimpleITK as sitk
@@ -32,10 +34,17 @@ from nibabel.processing import resample_from_to
 from Funciones.Lectura import (cargar_datos_clinicos, buscar_carpeta_visita, listar_adquisiciones,
                                leer_tamano_voxel, cargar_volumen_nifti, buscar_archivos_mrbrains,
                                cargar_t1_como_oasis)
-from Funciones.Procesamiento import corregir_bias_field, normalizar_intensidad
+from Funciones.Procesamiento import (corregir_bias_field, normalizar_intensidad,
+                                     promediar_adquisiciones, suavizar_para_ventriculos, ruido_rician)
 from Funciones.Features import (mascara_cerebro, mascara_cerebro_seguimiento, segmentar_ventriculos, volumen_ml,
-                                banda_periventricular, caracteristicas_textura)
-from Funciones.Visualizacion import graficar_validacion_mrbrains
+                                banda_periventricular, caracteristicas_textura,
+                                banda_periventricular_sin_borde, caracteristicas_textura_3d,
+                                caracteristicas_wavelet, CARACTERISTICAS_TEXTURA,
+                                CARACTERISTICAS_WAVELET)
+from Funciones.Visualizacion import (graficar_validacion_mrbrains, graficar_simulacion_rician,
+                                      graficar_comparacion_filtros, graficar_metricas_filtros,
+                                      graficar_bland_altman, graficar_residuos_longitudinales,
+                                      graficar_test_retest_textura)
 
 ETIQUETA_VENTRICULOS_MRBRAINS = 6
 
@@ -142,14 +151,16 @@ def medir_test_retest_visita(carpeta_raw, mri_id):
         transformada_atlas=transformada_atlas_2
     )
 
-    # Textura de la banda periventricular en cada adquisición
-    textura_1, _ = caracteristicas_textura(normalizada_1, banda_periventricular(ventriculos_1, tejido_1, tamano_voxel))
-    textura_2, _ = caracteristicas_textura(normalizada_2, banda_periventricular(ventriculos_2, tejido_2, tamano_voxel))
+    # Repetir exactamente los extractores de textura del pipeline principal.
+    textura_1 = medir_texturas_test_retest(normalizada_1, ventriculos_1, tejido_1,
+                                           zona_1, tamano_voxel, info_1)
+    textura_2 = medir_texturas_test_retest(normalizada_2, ventriculos_2, tejido_2,
+                                           zona_2, tamano_voxel, info_2)
 
     return {
         "mri_id": mri_id,
-        **{f"{nombre}_mpr1": round(textura_1[nombre], 4) for nombre in CARACTERISTICAS_TEST_RETEST},
-        **{f"{nombre}_mpr2": round(textura_2[nombre], 4) for nombre in CARACTERISTICAS_TEST_RETEST},
+        **{f"{nombre}_mpr1": float(textura_1[nombre]) for nombre in CARACTERISTICAS_TEST_RETEST},
+        **{f"{nombre}_mpr2": float(textura_2[nombre]) for nombre in CARACTERISTICAS_TEST_RETEST},
         "tejido_mpr1_ml": round(volumen_ml(tejido_1, tamano_voxel), 1),
         "tejido_mpr2_ml": round(volumen_ml(tejido_2, tamano_voxel), 1),
         "ventriculos_mpr1_ml": round(info_1["volumen_ml"], 2),
@@ -159,7 +170,29 @@ def medir_test_retest_visita(carpeta_raw, mri_id):
 
 
 # Características de textura que se comparan en el test-retest
-CARACTERISTICAS_TEST_RETEST = ["contraste", "homogeneidad", "entropia"]
+# Conservar los nombres originales de textura 2D en el CSV.
+CARACTERISTICAS_TEST_RETEST = (list(CARACTERISTICAS_TEXTURA)
+    + [f"textura3d_{n}" for n in CARACTERISTICAS_TEXTURA]
+    + [f"wavelet_{n}" for n in CARACTERISTICAS_WAVELET])
+
+
+def medir_texturas_test_retest(normalizada, ventriculos, tejido, zona, voxel, info):
+    # Si la segmentación falló, no usar una banda ventricular incompleta.
+    if not np.isfinite(info["volumen_ml"]):
+        return dict.fromkeys(CARACTERISTICAS_TEST_RETEST, np.nan)
+    banda_2d = banda_periventricular(ventriculos, tejido, voxel)
+    banda_3d = banda_periventricular_sin_borde(ventriculos, tejido, zona, voxel)
+    textura_2d, _ = caracteristicas_textura(normalizada, banda_2d)
+    textura_3d, _ = caracteristicas_textura_3d(normalizada, banda_3d)
+    wavelet = caracteristicas_wavelet(normalizada, banda_3d)
+    return {**textura_2d, **{f"textura3d_{n}": x for n, x in textura_3d.items()},
+            **{f"wavelet_{n}": x for n, x in wavelet.items()}}
+
+
+def diferencia_relativa_pct(a, b):
+    # Denominador absoluto: también funciona para correlaciones negativas.
+    # Si mpr-1 vale cero, el porcentaje no está definido.
+    return 100 * (b - a) / a.abs().replace(0, np.nan)
 
 
 # Corre el test-retest sobre las primeras visitas de cada paciente.
@@ -187,70 +220,63 @@ def test_retest(pacientes, ruta_dataset, ruta_datos_clinicos, visitas_por_pacien
 
     tabla = pd.DataFrame(filas)
     tabla["dif_tejido_ml"] = (tabla["tejido_mpr2_ml"] - tabla["tejido_mpr1_ml"]).round(1)
-    tabla["dif_tejido_pct"] = (100 * tabla["dif_tejido_ml"] / tabla["tejido_mpr1_ml"]).round(2)
+    tabla["dif_tejido_pct"] = (100 * tabla["dif_tejido_ml"] / tabla["tejido_mpr1_ml"].abs().replace(0, np.nan)).round(2)
     tabla["dif_ventriculos_ml"] = (tabla["ventriculos_mpr2_ml"] - tabla["ventriculos_mpr1_ml"]).round(2)
-    tabla["dif_ventriculos_pct"] = (100 * tabla["dif_ventriculos_ml"] / tabla["ventriculos_mpr1_ml"]).round(2)
+    tabla["dif_ventriculos_pct"] = (100 * tabla["dif_ventriculos_ml"] / tabla["ventriculos_mpr1_ml"].abs().replace(0, np.nan)).round(2)
     columnas = ["paciente", "mri_id", "tejido_mpr1_ml", "tejido_mpr2_ml", "dif_tejido_ml", "dif_tejido_pct",
                 "ventriculos_mpr1_ml", "ventriculos_mpr2_ml", "dif_ventriculos_ml", "dif_ventriculos_pct",
                 "correlacion_registro"]
     for nombre in CARACTERISTICAS_TEST_RETEST:
-        tabla[f"dif_{nombre}_pct"] = (100 * (tabla[f"{nombre}_mpr2"] - tabla[f"{nombre}_mpr1"])
-                                      / tabla[f"{nombre}_mpr1"]).round(2)
-        columnas += [f"{nombre}_mpr1", f"{nombre}_mpr2", f"dif_{nombre}_pct"]
+        a, b = tabla[f"{nombre}_mpr1"], tabla[f"{nombre}_mpr2"]
+        tabla[f"dif_{nombre}"] = b - a
+        tabla[f"dif_{nombre}_pct"] = diferencia_relativa_pct(a, b)
+        columnas += [f"{nombre}_mpr1", f"{nombre}_mpr2", f"dif_{nombre}", f"dif_{nombre}_pct"]
     tabla = tabla[columnas]
     if ruta_csv:
         tabla.to_csv(ruta_csv, index=False)
     return tabla
 
 
-# Resumen del test-retest: error típico y comparación con el cambio de cada paciente
-# (datos_visitas = tabla de volúmenes por visita que arma main.py)
-def imprimir_test_retest(tabla, datos_visitas):
-    print("\n================ TEST-RETEST (mpr-1 vs mpr-2, misma sesión) ================")
-    print(tabla.to_string(index=False))
-
-    # Error típico: mediana de |diferencia| (no se deja arrastrar por una adquisición mala);
-    # también se muestra el promedio
-    error_tejido = tabla["dif_tejido_ml"].abs().median()
-    error_ventriculos = tabla["dif_ventriculos_ml"].abs().median()
-    print("\nError típico (mediana de |diferencia|; entre paréntesis, el promedio):")
-    print(f"  Tejido cerebral: {error_tejido:.1f} ml = {tabla['dif_tejido_pct'].abs().median():.2f}% "
-          f"(promedio {tabla['dif_tejido_ml'].abs().mean():.1f} ml)")
-    print(f"  Ventrículos:     {error_ventriculos:.2f} ml = {tabla['dif_ventriculos_pct'].abs().median():.2f}% "
-          f"(promedio {tabla['dif_ventriculos_ml'].abs().mean():.2f} ml)")
-
-    print("\nCambio acumulado en todo el seguimiento (pendiente x años) comparado con el error:")
-    print("  'veces el error' > 2-3 -> el cambio no se explica por ruido de medición.")
-    for paciente, filas in datos_visitas.groupby("paciente", sort=False):
-        if len(filas) < 2:
-            continue
-        anios = filas["anios_desde_primera"].values
-        cambio_tejido = pendiente(anios, filas["volumen_tejido_ml"].values) * anios.max()
-        cambio_ventriculos = pendiente(anios, filas["volumen_ventricular_ml"].values) * anios.max()
-        print(f"  {paciente} ({anios.max():.1f} años): "
-              f"tejido {cambio_tejido:+.1f} ml = {abs(cambio_tejido) / error_tejido:.1f} veces el error | "
-              f"ventrículos {cambio_ventriculos:+.1f} ml = {abs(cambio_ventriculos) / error_ventriculos:.1f} veces el error")
-
-    # Textura: error típico en % y comparación con el cambio de cada paciente (también en %)
-    print("\nTextura periventricular: error típico (mediana de |diferencia| entre mpr-1 y mpr-2):")
-    errores_textura = {}
+# Resumen intrasesión: mantenerlo separado del error longitudinal.
+def resumir_test_retest_textura(tabla):
+    filas = []
     for nombre in CARACTERISTICAS_TEST_RETEST:
-        errores_textura[nombre] = tabla[f"dif_{nombre}_pct"].abs().median()
-        print(f"  {nombre.capitalize()}: {errores_textura[nombre]:.2f}%")
-    print("Cambio acumulado de textura en todo el seguimiento comparado con el error:")
-    for paciente, filas in datos_visitas.groupby("paciente", sort=False):
-        if len(filas) < 2 or f"textura_{CARACTERISTICAS_TEST_RETEST[0]}" not in filas.columns:
+        if f"dif_{nombre}" not in tabla:
             continue
-        anios = filas["anios_desde_primera"].values
-        partes = []
-        for nombre in CARACTERISTICAS_TEST_RETEST:
-            valores = filas[f"textura_{nombre}"].values
-            if not np.all(np.isfinite(valores)) or valores[0] == 0 or not errores_textura[nombre] > 0:
-                continue
-            cambio_pct = 100 * pendiente(anios, valores) * anios.max() / valores[0]
-            partes.append(f"{nombre} {cambio_pct:+.1f}% = {abs(cambio_pct) / errores_textura[nombre]:.1f} veces el error")
-        if partes:
-            print(f"  {paciente} ({anios.max():.1f} años): " + " | ".join(partes))
+        dif = tabla[f"dif_{nombre}"].replace([np.inf, -np.inf], np.nan).dropna()
+        pct = tabla[f"dif_{nombre}_pct"].replace([np.inf, -np.inf], np.nan).dropna()
+        familia = ("GLCM 3D" if nombre.startswith("textura3d_") else
+                   "Wavelet" if nombre.startswith("wavelet_") else "GLCM 2D")
+        filas.append({"caracteristica": nombre, "familia": familia,
+                      "pares_validos": len(dif), "pares_pct_validos": len(pct),
+                      "sesgo_mpr2_menos_mpr1": dif.mean(),
+                      "mediana_error_absoluto": dif.abs().median(),
+                      "mediana_error_pct": pct.abs().median()})
+    return pd.DataFrame(filas)
+
+
+def imprimir_test_retest(tabla, datos_visitas=None):
+    print("\n================ TEST-RETEST (misma sesión) ================")
+    for nombre in ("tejido", "ventriculos"):
+        dif = tabla[f"dif_{nombre}_ml"].dropna()
+        pct = tabla[f"dif_{nombre}_pct"].replace([np.inf, -np.inf], np.nan).dropna()
+        print(f"  {nombre}: mediana |diferencia| = {dif.abs().median():.3f} ml; "
+              f"{pct.abs().median():.2f}% (n={len(dif)})")
+    print(resumir_test_retest_textura(tabla).to_string(index=False))
+    print("La variabilidad entre visitas se estima por separado mediante residuos.")
+
+
+def guardar_test_retest_textura(tabla, carpeta_resultados, al_guardar_grafico=None):
+    salida = Path(carpeta_resultados)
+    graficos = salida / "Graficos"
+    graficos.mkdir(parents=True, exist_ok=True)
+    resumen = resumir_test_retest_textura(tabla)
+    resumen.to_csv(salida / "resumen_test_retest_textura.csv", index=False)
+    if not resumen.empty:
+        ruta = graficar_test_retest_textura(resumen, graficos / "test_retest_textura.png")
+        if al_guardar_grafico is not None:
+            al_guardar_grafico(ruta)
+    return resumen
 
 
 # =============================================================================
@@ -350,3 +376,271 @@ def imprimir_validacion_mrbrains(tabla):
     if len(tabla) >= 3:
         r = np.corrcoef(tabla["ventriculos_manual_ml"], tabla["ventriculos_propio_ml"])[0, 1]
         print(f"Correlación entre volumen manual y nuestro: r = {r:.3f}")
+
+# =============================================================================
+# 4. VALIDACIÓN DEL FILTRADO VENTRICULAR Y RUIDO RICIAN
+# =============================================================================
+
+FILTROS_VENTRICULARES = {
+    "Sin filtro": {"filtro": "sin_filtro"},
+    "Gauss 0.3 mm": {"filtro": "gaussiano", "sigma_mm": 0.3},
+    "Gauss 0.6 mm": {"filtro": "gaussiano", "sigma_mm": 0.6},
+    "Gauss 1.0 mm": {"filtro": "gaussiano", "sigma_mm": 1.0},
+    "Mediana 3": {"filtro": "mediana", "tamano_mediana": 3},
+}
+FILTRO_BASE = "Gauss 0.6 mm"
+NIVELES_RUIDO = [0.0, 0.02, 0.05, 0.08]
+REPETICIONES = 5
+
+
+def simular_rician(salida, registrar_figura):
+
+    # Fantoma 3D: LCR oscuro dentro de tejido cerebral más brillante.
+    # La máscara geométrica es la verdad conocida, no una segmentación estimada.
+    voxel = (1.0, 1.0, 1.25)
+    x, y, z = np.ogrid[-24:24, -24:24, -24:24]
+    verdad = (x / 8)**2 + (y / 12)**2 + (z / 6)**2 <= 1
+    lcr, tejido, umbral = 0.06, 0.34, 0.20
+    limpia = np.where(verdad, lcr, tejido).astype(np.float32)
+    # Transición parcial de intensidades, modelo simplificado de resolución finita.
+    ideal = ndimage.gaussian_filter(limpia, [0.45 / v for v in voxel])
+    d_in = ndimage.distance_transform_edt(verdad, sampling=voxel)
+    d_out = ndimage.distance_transform_edt(~verdad, sampling=voxel)
+    borde = (verdad & (d_in <= 2)) | (~verdad & (d_out <= 2))
+    interior = verdad & (d_in > 3)
+    rng = np.random.default_rng(42)
+    filas = []
+
+    for sigma in NIVELES_RUIDO:
+        for repeticion in range(REPETICIONES if sigma else 1):
+            ruidosa = ruido_rician(ideal, sigma, rng)
+            # Todos los filtros reciben exactamente la misma realización de ruido.
+            for nombre, parametros in FILTROS_VENTRICULARES.items():
+                suave = suavizar_para_ventriculos(ruidosa, voxel, **parametros)
+                mascara = suave <= umbral
+                filas.append({
+                    "filtro": nombre, "sigma_ruido": sigma,
+                    "repeticion": repeticion + 1,
+                    "dice": dice(mascara, verdad),
+                    "error_volumen_pct": 100 * (mascara.sum() - verdad.sum()) / verdad.sum(),
+                    "error_borde_pct": 100 * np.mean(mascara[borde] != verdad[borde]),
+                    "sesgo_lcr": float(suave[interior].mean() - lcr),
+                    "std_lcr": float(suave[interior].std()),
+                })
+    tabla = pd.DataFrame(filas)
+    tabla.to_csv(salida / "simulacion_rician.csv", index=False)
+    registrar_figura(graficar_simulacion_rician(
+        tabla, FILTROS_VENTRICULARES, salida / "simulacion_rician.png"))
+    return tabla
+
+
+def _normalizar_para_filtros(volumen, voxel):
+    corregida, _, cabeza = corregir_bias_field(volumen, voxel)
+    normalizada, _, _ = normalizar_intensidad(corregida, cabeza)
+    return normalizada, cabeza
+
+
+def comparar_segmentaciones(normalizada, voxel, tejido, zona, umbral, atlas, sujeto,
+                             salida, registrar_figura):
+    mascaras, filas = {}, []
+    for nombre, parametros in FILTROS_VENTRICULARES.items():
+        mascara, info = segmentar_ventriculos(
+            normalizada, zona, tejido, umbral, voxel,
+            transformada_atlas=atlas, **parametros)
+        mascaras[nombre] = mascara
+        filas.append({"sujeto": sujeto, "filtro": nombre,
+                      "volumen_ml": info["volumen_ml"],
+                      "umbral_lcr": info["umbral_utilizado"],
+                      "estado": info["estado"]})
+    tabla = pd.DataFrame(filas)
+    v_base = tabla.loc[tabla.filtro == FILTRO_BASE, "volumen_ml"].iloc[0]
+    tabla["delta_vs_base_pct"] = (100 * (tabla.volumen_ml - v_base) / v_base
+                                  if np.isfinite(v_base) and v_base > 0 else np.nan)
+    tabla["dice_vs_base"] = [dice(mascaras[n], mascaras[FILTRO_BASE])
+                              if np.isfinite(v) and np.isfinite(v_base) else np.nan
+                              for n, v in zip(tabla.filtro, tabla.volumen_ml)]
+    registrar_figura(graficar_comparacion_filtros(
+        normalizada, mascaras, tabla, sujeto, FILTROS_VENTRICULARES,
+        FILTRO_BASE, salida / f"comparacion_{sujeto}.png"))
+    return tabla, mascaras
+
+
+def analizar_filtros_oasis(pacientes, ruta_dataset, salida, registrar_figura):
+    tablas = []
+    for paciente in pacientes:
+        mri_id = f"{paciente}_MR1"
+        carpeta = buscar_carpeta_visita(str(ruta_dataset), mri_id)
+        rutas = listar_adquisiciones(carpeta) if carpeta else []
+        if not rutas:
+            print(f"AVISO: {mri_id} no está extraído; se omite.")
+            continue
+        print(f"OASIS: {mri_id} ({len(rutas)} adquisiciones)", flush=True)
+        voxel = leer_tamano_voxel(rutas[0])
+        volumenes = [cargar_volumen_nifti(r) for r in rutas]
+        promedio, _ = promediar_adquisiciones(volumenes, voxel)
+        normalizada, cabeza = _normalizar_para_filtros(promedio, voxel)
+        norm1, cabeza1 = _normalizar_para_filtros(volumenes[0], voxel)
+        tejido, zona, umbral, _, atlas = mascara_cerebro(normalizada, cabeza, voxel, norm1, cabeza1)
+        tabla, _ = comparar_segmentaciones(normalizada, voxel, tejido, zona, umbral, atlas, mri_id,
+                                           salida, registrar_figura)
+        tablas.append(tabla)
+        pd.concat(tablas, ignore_index=True).to_csv(salida / "comparacion_oasis.csv", index=False)
+    return pd.concat(tablas, ignore_index=True) if tablas else pd.DataFrame()
+
+
+def analizar_filtros_mrbrains(ruta_dataset, salida, registrar_figura):
+    tablas = []
+    for ruta_segm in sorted((Path(ruta_dataset) / "MRBrainS18").rglob("segm.nii.gz")):
+        carpeta = ruta_segm.parent
+        segm, t1 = buscar_archivos_mrbrains(str(carpeta))
+        if not segm or not t1:
+            print(f"AVISO: no hay T1 de 1 mm en {carpeta}")
+            continue
+        sujeto = f"MRBrainS_{carpeta.name}"
+        print(sujeto, flush=True)
+        volumen, voxel, affine = cargar_t1_como_oasis(t1)
+        normalizada, cabeza = _normalizar_para_filtros(volumen, voxel)
+        tejido, zona, umbral, _, atlas = mascara_cerebro(normalizada, cabeza, voxel)
+        tabla, mascaras = comparar_segmentaciones(normalizada, voxel, tejido, zona, umbral, atlas, sujeto,
+                                                 salida, registrar_figura)
+        manual = nib.load(segm)
+        verdad = np.asarray(manual.dataobj) == ETIQUETA_VENTRICULOS_MRBRAINS
+        # La etiqueta incluye todos los ventrículos; nuestro método solo los laterales.
+        tabla["dice_manual_total"] = [dice(a_grilla_manual(mascaras[n], affine, manual), verdad)
+                                       if np.isfinite(v) else np.nan
+                                       for n, v in zip(tabla.filtro, tabla.volumen_ml)]
+        tablas.append(tabla)
+        pd.concat(tablas, ignore_index=True).to_csv(salida / "comparacion_mrbrains.csv", index=False)
+    return pd.concat(tablas, ignore_index=True) if tablas else pd.DataFrame()
+
+
+def validar_filtros_ventriculares(pacientes, ruta_dataset="Dataset",
+                                  carpeta_resultados="Resultados",
+                                  al_guardar_grafico=None):
+    """Compara filtros de forma independiente; no modifica el CSV de la cohorte."""
+    salida = Path(carpeta_resultados) / "Analisis_Filtros"
+    salida.mkdir(parents=True, exist_ok=True)
+
+    def registrar_figura(ruta):
+        if ruta is not None and al_guardar_grafico is not None:
+            al_guardar_grafico(ruta)
+
+    print("\n### Validación de filtros ventriculares ###")
+    sintetico = simular_rician(salida, registrar_figura)
+    oasis = analizar_filtros_oasis(pacientes, ruta_dataset, salida, registrar_figura)
+    mrbrains = analizar_filtros_mrbrains(ruta_dataset, salida, registrar_figura)
+    registrar_figura(graficar_metricas_filtros(
+        oasis, FILTROS_VENTRICULARES, "volumen_ml", "Volumen ventricular (ml)",
+        salida / "volumen_oasis.png"))
+    registrar_figura(graficar_metricas_filtros(
+        mrbrains, FILTROS_VENTRICULARES, "dice_manual_total",
+        "Dice vs. ventrículos manuales totales", salida / "dice_mrbrains.png"))
+    if oasis.empty:
+        print("AVISO: no hay primeras visitas OASIS extraídas para comparar.")
+    if mrbrains.empty:
+        print("AVISO: MRBrainS18 no disponible; no hay validación manual real.")
+    print(f"Resultados guardados en {salida}")
+    return {"simulacion": sintetico, "oasis": oasis, "mrbrains": mrbrains}
+
+
+
+# =============================================================================
+# 5. CONCORDANCIA VISITA A VISITA Y VARIABILIDAD LONGITUDINAL
+# =============================================================================
+
+def bland_altman_oasis(datos):
+    """Diferencia propio - OASIS, en puntos porcentuales de nWBV.
+
+    Límites descriptivos clásicos; las visitas de un sujeto no son independientes.
+    No son intervalos de confianza ni límites ajustados por medidas repetidas.
+    """
+    columnas = [c for c in ("paciente", "grupo", "mri_id", "visita") if c in datos]
+    tabla = datos[columnas + ["nwbv_propio", "nwbv_oasis"]].copy()
+    for c in ("nwbv_propio", "nwbv_oasis"):
+        tabla[c] = pd.to_numeric(tabla[c], errors="coerce")
+    tabla = tabla.replace([np.inf, -np.inf], np.nan).dropna(subset=["nwbv_propio", "nwbv_oasis"])
+    if "mri_id" in tabla and tabla["mri_id"].duplicated().any():
+        raise ValueError("Hay MRI ID repetidos en el CSV longitudinal; revisar antes de validar.")
+    tabla["media_nwbv_pct"] = 50 * (tabla.nwbv_propio + tabla.nwbv_oasis)
+    tabla["diferencia_pp"] = 100 * (tabla.nwbv_propio - tabla.nwbv_oasis)
+    dif = tabla.diferencia_pp
+    sesgo, sd = dif.mean(), dif.std(ddof=1)
+    r = (tabla.nwbv_propio.corr(tabla.nwbv_oasis) if len(tabla) >= 2
+         and tabla.nwbv_propio.nunique() > 1 and tabla.nwbv_oasis.nunique() > 1 else np.nan)
+    resumen = pd.DataFrame([{"visitas_validas": len(tabla),
+        "pacientes": tabla.paciente.nunique() if "paciente" in tabla else np.nan,
+        "correlacion_pearson": r, "sesgo_pp": sesgo, "sd_diferencias_pp": sd,
+        "limite_inferior_pp": sesgo - 1.96 * sd, "limite_superior_pp": sesgo + 1.96 * sd}])
+    return tabla, resumen
+
+
+def error_entre_visitas(datos):
+    """Ajuste individual: s = sqrt(SSE/(n-2)); cambio = pendiente * duración.
+
+    Se requieren 3 tiempos distintos para estimar dispersión residual.
+    Es variabilidad respecto del modelo lineal, no una medición pura del error.
+    """
+    detalle, resumen = [], []
+    variables = ("volumen_tejido_ml", "volumen_ventricular_ml")
+    for paciente, filas in datos.groupby("paciente", sort=False):
+        for variable in variables:
+            if variable not in filas:
+                continue
+            cols = ["anios_desde_primera", variable] + (["mri_id"] if "mri_id" in filas else [])
+            pares = filas[cols].copy()
+            for c in ("anios_desde_primera", variable):
+                pares[c] = pd.to_numeric(pares[c], errors="coerce")
+            pares = pares.replace([np.inf, -np.inf], np.nan).dropna(subset=["anios_desde_primera", variable])
+            pares = pares.sort_values("anios_desde_primera")
+            t, y = pares.anios_desde_primera.to_numpy(), pares[variable].to_numpy()
+            n = len(t)
+            fila = {"paciente": paciente, "variable": variable, "visitas_validas": n,
+                    "anios_seguimiento": float(np.ptp(t)) if n else np.nan,
+                    "pendiente_ml_anio": np.nan, "cambio_ajustado_ml": np.nan,
+                    "error_residual_ml": np.nan, "cambio_sobre_error": np.nan,
+                    "estado": "menos de 3 tiempos distintos"}
+            if n >= 3 and np.unique(t).size >= 3:
+                a, b = np.polyfit(t, y, 1)
+                ajuste = a*t + b
+                residuo = y - ajuste
+                error = np.sqrt(np.sum(residuo**2)/(n-2))
+                # No generar cocientes enormes por redondeo numérico de un ajuste perfecto.
+                tolerancia = np.finfo(float).eps * max(1., np.max(np.abs(y))) * 100
+                cambio = a * np.ptp(t)
+                fila.update(pendiente_ml_anio=a, cambio_ajustado_ml=cambio,
+                            error_residual_ml=error,
+                            cambio_sobre_error=abs(cambio)/error if error > tolerancia else np.nan,
+                            estado="ok" if error > tolerancia else "residuo nulo; cociente no definido")
+                for i, (ti, yi, ai, ri) in enumerate(zip(t, y, ajuste, residuo)):
+                    detalle.append({"paciente": paciente, "variable": variable,
+                                    "mri_id": pares.mri_id.iloc[i] if "mri_id" in pares else "",
+                                    "anios_desde_primera": ti, "medido_ml": yi,
+                                    "ajustado_ml": ai, "residuo_ml": ri})
+            resumen.append(fila)
+    return pd.DataFrame(detalle, columns=["paciente", "variable", "mri_id", "anios_desde_primera",
+                                         "medido_ml", "ajustado_ml", "residuo_ml"]), pd.DataFrame(resumen)
+
+
+def validar_longitudinal(datos, carpeta_resultados="Resultados", al_guardar_grafico=None):
+    salida = Path(carpeta_resultados)
+    graficos = salida / "Graficos"
+    graficos.mkdir(parents=True, exist_ok=True)
+    pares, resumen_ba = bland_altman_oasis(datos)
+    residuos, resumen_error = error_entre_visitas(datos)
+    pares.to_csv(salida / "bland_altman_visitas.csv", index=False)
+    resumen_ba.to_csv(salida / "bland_altman_resumen.csv", index=False)
+    residuos.to_csv(salida / "residuos_entre_visitas.csv", index=False)
+    resumen_error.to_csv(salida / "error_entre_visitas.csv", index=False)
+    rutas = []
+    if not pares.empty:
+        rutas.append(graficar_bland_altman(pares, resumen_ba, graficos / "bland_altman_oasis.png"))
+    if not residuos.empty:
+        rutas.append(graficar_residuos_longitudinales(residuos, graficos / "residuos_entre_visitas.png"))
+    if al_guardar_grafico is not None:
+        for ruta in rutas:
+            al_guardar_grafico(ruta)
+    print("\nBland-Altman: nWBV propio menos OASIS (puntos porcentuales)")
+    print(resumen_ba.to_string(index=False))
+    print("\nVariabilidad residual por paciente (ml)")
+    print(resumen_error.to_string(index=False))
+    return resumen_ba, resumen_error

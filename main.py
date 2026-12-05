@@ -67,7 +67,8 @@ from Funciones.Features import (mascara_cerebro, mascara_cerebro_seguimiento, vo
 from Funciones.Interpretacion import (calcular_evolucion, resumir_pacientes, calcular_cambios_ventriculares, analizar_evolucion_clinica,
                                       calcular_cambios_textura, analizar_variacion_umbral)
 from Funciones.Validacion import (concordancia_oasis, imprimir_concordancia_oasis, test_retest, imprimir_test_retest,
-                                  validacion_mrbrains, imprimir_validacion_mrbrains)
+                                  validacion_mrbrains, imprimir_validacion_mrbrains, validar_filtros_ventriculares,
+                                  validar_longitudinal, guardar_test_retest_textura)
 from Funciones.Visualizacion import (visualizar_planos_ortogonales, graficar_histogramas_visitas, visualizar_mascaras,
                                      graficar_histograma_umbral, visualizar_ventriculos, visualizar_comparacion_ventricular,
                                      guardar_graficos_evolucion, graficar_evolucion_ventricular, graficar_fraccion_ventricular,
@@ -97,6 +98,7 @@ PROCESAR_IMAGENES = True
 VALIDAR_CONCORDANCIA_OASIS = True   # segundos
 VALIDAR_TEST_RETEST = True          # ~2-3 min por visita (VISITAS_TEST_RETEST por paciente)
 VALIDAR_MRBRAINS = True             # ~1-2 min por sujeto; se saltea si no está Dataset/MRBrainS18
+VALIDAR_FILTROS = False            # experimento opcional, independiente de la cohorte
 VISITAS_TEST_RETEST = 2
 RUTA_MRBRAINS = os.path.join(RUTA_DATASET, "MRBrainS18")
 
@@ -663,7 +665,7 @@ def interpretar(datos, carpeta_resultados=RUTA_RESULTADOS, al_guardar_grafico=No
 def validar(datos, carpeta_resultados=RUTA_RESULTADOS, pacientes=PACIENTES,
             validar_concordancia_oasis=VALIDAR_CONCORDANCIA_OASIS, validar_test_retest=VALIDAR_TEST_RETEST,
             visitas_test_retest=VISITAS_TEST_RETEST, validar_mrbrains=VALIDAR_MRBRAINS,
-            al_guardar_grafico=None):
+            al_guardar_grafico=None, validar_filtros=False):
     Reporte.marcar_etapa(ETAPAS[4])
     carpeta_graficos = os.path.join(carpeta_resultados, "Graficos")
     if validar_concordancia_oasis:
@@ -675,6 +677,7 @@ def validar(datos, carpeta_resultados=RUTA_RESULTADOS, pacientes=PACIENTES,
         if al_guardar_grafico is not None:
             al_guardar_grafico(ruta_figura)
         print(f"Tabla guardada en: {ruta}")
+        validar_longitudinal(datos, carpeta_resultados, al_guardar_grafico)
 
     if validar_test_retest:
         ruta = os.path.join(carpeta_resultados, "test_retest.csv")
@@ -683,6 +686,7 @@ def validar(datos, carpeta_resultados=RUTA_RESULTADOS, pacientes=PACIENTES,
             print("\nTest-retest: no se encontraron visitas con 2 o más adquisiciones.")
         else:
             imprimir_test_retest(tabla, datos)
+            guardar_test_retest_textura(tabla, carpeta_resultados, al_guardar_grafico)
             print(f"Tabla guardada en: {ruta}")
 
     if validar_mrbrains:
@@ -696,6 +700,10 @@ def validar(datos, carpeta_resultados=RUTA_RESULTADOS, pacientes=PACIENTES,
             print(f"Tabla guardada en: {ruta}")
             print(f"Figuras de control en: {carpeta_figuras}")
 
+
+    if validar_filtros:
+        validar_filtros_ventriculares(pacientes, RUTA_DATASET, carpeta_resultados,
+                                     al_guardar_grafico=al_guardar_grafico)
 
 # Procesa UN paciente de punta a punta: lectura, procesamiento, features, interpretación y
 # validación. Es lo que corre la interfaz (Interfaz/App.py). A diferencia de main(), no
@@ -779,11 +787,57 @@ def main():
         return
 
     interpretar(datos)
-    validar(datos)
+    validar(datos, validar_filtros=VALIDAR_FILTROS)
+
+
+def ejecutar_validacion_longitudinal_csv():
+    if not os.path.isfile(RUTA_CSV):
+        print(f"No existe {RUTA_CSV}: se necesitan los resultados longitudinales de los cuatro pacientes.")
+        return
+    datos = pd.read_csv(RUTA_CSV)
+    datos = datos[datos["paciente"].isin(PACIENTES)].copy()
+    if datos.empty:
+        print("No hay filas de los pacientes longitudinales en el CSV.")
+        return
+    if datos["paciente"].nunique() < len(PACIENTES) or len(datos) != 17:
+        print(f"AVISO: se encontraron {len(datos)} visitas de {datos['paciente'].nunique()} pacientes; "
+              "el informe original tenía 17 visitas de cuatro pacientes.")
+    validar_longitudinal(datos, RUTA_RESULTADOS)
+
+
+def ejecutar_test_retest_texturas():
+    os.makedirs(RUTA_RESULTADOS, exist_ok=True)
+    if not os.path.isfile(RUTA_DATOS_CLINICOS):
+        print(f"Falta {RUTA_DATOS_CLINICOS}; se omite test-retest.")
+        return
+    ruta = os.path.join(RUTA_RESULTADOS, "test_retest.csv")
+    tabla = test_retest(PACIENTES, RUTA_DATASET, RUTA_DATOS_CLINICOS,
+                       VISITAS_TEST_RETEST, ruta_csv=ruta)
+    if tabla is None:
+        print("No se encontraron visitas con dos adquisiciones.")
+        return
+    imprimir_test_retest(tabla)
+    guardar_test_retest_textura(tabla, RUTA_RESULTADOS)
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description="Pipeline OASIS y validaciones de fase 4")
+    opciones = parser.add_mutually_exclusive_group()
+    opciones.add_argument("--fase-4", action="store_true", help="Ejecutar solo las nuevas validaciones")
+    opciones.add_argument("--analisis-filtros", action="store_true")
+    opciones.add_argument("--validacion-longitudinal", action="store_true")
+    opciones.add_argument("--test-retest-texturas", action="store_true")
+    args = parser.parse_args()
+    if args.fase_4 or args.analisis_filtros or args.validacion_longitudinal or args.test_retest_texturas:
+        if args.fase_4 or args.validacion_longitudinal:
+            ejecutar_validacion_longitudinal_csv()
+        if args.fase_4 or args.test_retest_texturas:
+            ejecutar_test_retest_texturas()
+        if args.fase_4 or args.analisis_filtros:
+            validar_filtros_ventriculares(PACIENTES, RUTA_DATASET, RUTA_RESULTADOS)
+    else:
+        main()
 #Que cada píxel tenga el brillo real de su tejido, sin ruido encima	Píxeles sueltos de materia blanca parecen gris por el ruido, y la segmentación queda “salpicada”	Promediado
 #ue el mismo tejido tenga el mismo brillo en toda la cabeza	La materia blanca de abajo, más oscura por el bias, se clasifica como gris	Corrección de bias field
 #ue el mismo tejido tenga el mismo brillo en todas las visitas	Un umbral que sirve para MR1 no sirve para MR2, y los volúmenes no son comparables en el tiempo	Normalización

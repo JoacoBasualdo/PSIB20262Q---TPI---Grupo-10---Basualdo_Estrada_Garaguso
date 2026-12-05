@@ -1069,3 +1069,128 @@ def graficar_centros_kmedias(por_visita, carpeta_salida):
         plt.close(fig)
         rutas.append(ruta)
     return rutas
+
+# =============================================================================
+# VALIDACIÓN DEL FILTRADO VENTRICULAR
+# =============================================================================
+
+def graficar_simulacion_rician(tabla, filtros, ruta_figura):
+    fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+    for ax, metrica, titulo in zip(axes.ravel(),
+        ["dice", "error_borde_pct", "sesgo_lcr", "std_lcr"],
+        ["Dice respecto del fantoma", "Error de clasificación en borde (%)",
+         "Sesgo de intensidad del LCR", "Dispersión de intensidad del LCR"]):
+        for nombre in filtros:
+            serie = tabla[tabla.filtro == nombre].groupby("sigma_ruido")[metrica].median()
+            ax.plot(serie.index, serie.values, "o-", label=nombre)
+        ax.set(title=titulo, xlabel="Sigma del ruido (intensidad relativa)")
+        ax.grid(alpha=0.25)
+    axes[0, 0].legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(ruta_figura, dpi=180)
+    plt.close(fig)
+    return str(ruta_figura)
+
+
+def graficar_comparacion_filtros(normalizada, mascaras, tabla, sujeto,
+                                  filtros, filtro_base, ruta_figura):
+    # Mismo corte axial y escala para visualizar el efecto de cada filtro.
+    corte = int(np.argmax(mascaras[filtro_base].sum(axis=(0, 2)))) if mascaras[filtro_base].any() else normalizada.shape[1] // 2
+    fig, axes = plt.subplots(1, len(filtros), figsize=(15, 4))
+    for ax, nombre in zip(axes, filtros):
+        ax.imshow(normalizada[:, corte, :], cmap="gray", vmin=0, vmax=1, origin="lower")
+        m = mascaras[nombre][:, corte, :]
+        if m.any() and not m.all():
+            ax.contour(m, levels=[0.5], colors="cyan", linewidths=0.8)
+        v = tabla.loc[tabla.filtro == nombre, "volumen_ml"].iloc[0]
+        ax.set_title(f"{nombre}\n{v:.2f} ml")
+        ax.axis("off")
+    fig.suptitle(sujeto)
+    fig.tight_layout()
+    fig.savefig(ruta_figura, dpi=180)
+    plt.close(fig)
+    return str(ruta_figura)
+
+
+def graficar_metricas_filtros(tabla, filtros, metrica, ylabel, ruta_figura):
+    if tabla.empty:
+        return
+    fig, ax = plt.subplots(figsize=(9, 5))
+    for sujeto, grupo in tabla.groupby("sujeto", sort=False):
+        valores = grupo.set_index("filtro")[metrica].reindex(list(filtros))
+        ax.plot(list(filtros), valores, "o-", label=sujeto)
+    ax.set_ylabel(ylabel)
+    ax.tick_params(axis="x", rotation=20)
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(ruta_figura, dpi=180)
+    plt.close(fig)
+    return str(ruta_figura)
+
+
+# =============================================================================
+# VALIDACIÓN LONGITUDINAL Y TEST-RETEST DE TEXTURAS
+# =============================================================================
+
+def graficar_bland_altman(pares, resumen, ruta):
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for paciente, grupo in pares.groupby("paciente", sort=False):
+        ax.scatter(grupo.media_nwbv_pct, grupo.diferencia_pp, label=paciente, s=35)
+    r = resumen.iloc[0]
+    for columna, estilo, nombre in [("sesgo_pp", "-", "Sesgo"),
+                                    ("limite_inferior_pp", "--", "Límite inferior"),
+                                    ("limite_superior_pp", "--", "Límite superior")]:
+        if np.isfinite(r[columna]):
+            ax.axhline(r[columna], color="black", ls=estilo, lw=1,
+                       label=f"{nombre}: {r[columna]:+.2f} pp")
+    ax.set(xlabel="Media de ambas mediciones de nWBV (%)",
+           ylabel="nWBV propio - OASIS (puntos porcentuales)",
+           title="Bland-Altman: concordancia descriptiva por visita")
+    ax.grid(alpha=.25)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(ruta, dpi=180)
+    plt.close(fig)
+    return str(ruta)
+
+
+def graficar_residuos_longitudinales(detalle, ruta):
+    pacientes = detalle.paciente.unique()
+    fig, axes = plt.subplots(len(pacientes), 2, figsize=(10, 3*len(pacientes)), squeeze=False)
+    for i, paciente in enumerate(pacientes):
+        for j, variable in enumerate(("volumen_tejido_ml", "volumen_ventricular_ml")):
+            ax = axes[i, j]
+            g = detalle[(detalle.paciente == paciente) & (detalle.variable == variable)]
+            if g.empty:
+                ax.text(.5, .5, "Sin suficientes visitas", ha="center", transform=ax.transAxes)
+            else:
+                ax.plot(g.anios_desde_primera, g.medido_ml, "o", label="Medido")
+                ax.plot(g.anios_desde_primera, g.ajustado_ml, "-", label="Ajuste lineal")
+                ax.vlines(g.anios_desde_primera, g.ajustado_ml, g.medido_ml,
+                          colors="tab:red", linestyles="dashed", label="Residuos")
+                ax.legend(fontsize=8)
+            ax.set(title=f"{paciente} - {'Tejido' if j == 0 else 'Ventrículos'}",
+                   xlabel="Años desde primera visita", ylabel="Volumen (ml)")
+            ax.grid(alpha=.25)
+    fig.tight_layout()
+    fig.savefig(ruta, dpi=180)
+    plt.close(fig)
+    return str(ruta)
+
+
+def graficar_test_retest_textura(resumen, ruta):
+    fig, axes = plt.subplots(1, 3, figsize=(14, 5), sharex=False)
+    for ax, familia in zip(axes, ("GLCM 2D", "GLCM 3D", "Wavelet")):
+        g = resumen[resumen.familia == familia]
+        nombres = [f"{n.replace('textura3d_', '').replace('wavelet_', '')} (n={k})"
+                   for n, k in zip(g.caracteristica, g.pares_pct_validos)]
+        ax.barh(nombres, g.mediana_error_pct)
+        ax.invert_yaxis()
+        ax.set(title=familia, xlabel="Mediana |diferencia relativa| (%)")
+        ax.grid(axis="x", alpha=.25)
+    fig.suptitle("Repetibilidad de texturas: mpr-1 vs. mpr-2")
+    fig.tight_layout()
+    fig.savefig(ruta, dpi=180)
+    plt.close(fig)
+    return str(ruta)

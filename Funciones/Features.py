@@ -18,7 +18,8 @@ import SimpleITK as sitk
 from scipy import ndimage
 from functools import lru_cache
 from skimage.feature import graycomatrix
-from Funciones.Procesamiento import numpy_a_sitk, rellenar_huecos_por_corte
+from Funciones.Procesamiento import (numpy_a_sitk, rellenar_huecos_por_corte,
+                                     suavizar_para_ventriculos)
 
 
 # =============================================================================
@@ -698,7 +699,11 @@ def segmentar_ventriculos(
     mascara_tejido,
     umbral,
     tamano_voxel,
-    transformada_atlas=None
+    transformada_atlas=None,
+    *,
+    filtro="gaussiano",
+    sigma_mm=0.6,
+    tamano_mediana=3
 ):
     """Segmenta los ventrículos laterales con atlas + umbral + conectividad.
 
@@ -758,13 +763,9 @@ def segmentar_ventriculos(
         )
     )
 
-    sigma = tuple(
-        0.6 / v for v in spacing
-    )  # suavizado ligero de T1
-
-    suave = ndimage.gaussian_filter(
-        imagen,
-        sigma=sigma
+    suave = suavizar_para_ventriculos(
+        imagen, spacing, filtro=filtro,
+        sigma_mm=sigma_mm, tamano_mediana=tamano_mediana
     )
 
     mascara_final = np.zeros(
