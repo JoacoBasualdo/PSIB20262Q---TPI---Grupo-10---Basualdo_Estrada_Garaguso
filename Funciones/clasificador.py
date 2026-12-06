@@ -15,6 +15,8 @@
 #   python clasificador.py --repetir 10        # además, repite todo con 10 divisiones distintas
 #
 # Resultados en Resultados/Clasificacion/ (o Resultados/Clasificacion_simulado/).
+# Además guarda los modelos entrenados en Resultados/Clasificacion/modelo.joblib: la
+# interfaz los usa para dar la probabilidad de demencia de un paciente (Funciones/Diagnostico.py).
 #
 # Diseño (anteproyecto, sección 4):
 #   - 30 sujetos de prueba, separados al principio y estratificados por grupo
@@ -27,6 +29,9 @@
 import argparse
 import os
 import warnings
+from datetime import datetime
+
+import joblib
 
 import matplotlib
 matplotlib.use("Agg")
@@ -53,6 +58,7 @@ warnings.filterwarnings("ignore", category=UserWarning)
 # -----------------------------------------------------------------------------
 RUTA_CSV = os.path.join("Resultados", "Cohorte", "caracteristicas_cohorte.csv")
 CARPETA_SALIDA = os.path.join("Resultados", "Clasificacion")
+NOMBRE_MODELO = "modelo.joblib"
 
 SEMILLA = 42            # define qué sujetos caen en prueba y las particiones
 TAMANO_PRUEBA = 30      # sujetos de prueba (20 % de 150)
@@ -519,22 +525,38 @@ def repetir_divisiones(tabla, columnas, n, ruta_csv):
 # Programa principal
 # -----------------------------------------------------------------------------
 
-def main():
-    parser = argparse.ArgumentParser(description="Clasificación sin demencia / con demencia (primera visita, OASIS-2).")
-    parser.add_argument("--csv", default=RUTA_CSV, help="Tabla de características (por defecto la de procesar_para_clasificar.py)")
-    parser.add_argument("--simulado", action="store_true", help="Usar datos inventados para probar el código")
-    parser.add_argument("--repetir", type=int, default=0, help="Repetir con N divisiones distintas (robustez)")
-    args = parser.parse_args()
+# Guarda los modelos ya entrenados (con los 120 de entrenamiento) y lo necesario para
+# usarlos con un paciente nuevo: columnas, qué sujetos fueron de entrenamiento y de prueba,
+# umbral y métricas. Lo lee Funciones/Diagnostico.py (pestaña "Diagnóstico" de la interfaz).
+def guardar_modelos(entrenamiento, prueba, resultados, columnas, tabla_metricas, ruta_csv, carpeta):
+    paquete = {
+        "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "ruta_csv": os.path.abspath(ruta_csv) if ruta_csv else None,
+        "columnas": columnas,
+        "modelos": {nombre: {"modelo": r["modelo"], "columnas": r["columnas"]} for nombre, r in resultados.items()},
+        "sujetos_entrenamiento": list(entrenamiento["mri_id"]),
+        "sujetos_prueba": list(prueba["mri_id"]),
+        "umbral": UMBRAL,
+        "metricas": tabla_metricas.drop(columns="hiperparametros").set_index("modelo").to_dict(orient="index"),
+    }
+    ruta = os.path.join(carpeta, NOMBRE_MODELO)
+    joblib.dump(paquete, ruta)
+    return ruta
 
-    if args.simulado:
+
+# Todo el análisis. Lo usan main() (terminal) y la interfaz (botón "Re-entrenar").
+def ejecutar_clasificacion(ruta_csv=RUTA_CSV, repetir=0, simulado=False, carpeta=None):
+    if simulado:
         tabla = tabla_simulada()
-        carpeta = CARPETA_SALIDA + "_simulado"
+        carpeta = carpeta or CARPETA_SALIDA + "_simulado"
+        ruta_csv = None
         print("*** DATOS SIMULADOS: solo para probar que el código funciona ***\n")
     else:
-        if not os.path.exists(args.csv):
-            raise SystemExit(f"No existe {args.csv}. Juntá las 3 partes (procesar_para_clasificar.py con MODO = \"juntar\") o probá con --simulado.")
-        tabla = leer_tabla(args.csv)
-        carpeta = CARPETA_SALIDA
+        if not os.path.exists(ruta_csv):
+            raise FileNotFoundError(f"No existe {ruta_csv}. Juntá las 3 partes (procesar_para_clasificar.py con "
+                                    "MODO = \"juntar\") o probá con --simulado.")
+        tabla = leer_tabla(ruta_csv)
+        carpeta = carpeta or CARPETA_SALIDA
     os.makedirs(carpeta, exist_ok=True)
 
     columnas = elegir_caracteristicas(tabla)
@@ -587,12 +609,27 @@ def main():
     print("\nProbabilidad mediana de demencia por grupo (sin haber visto al sujeto):")
     print(resumen.round(3).to_string(index=False))
 
-    if args.repetir:
-        print(f"\nRepitiendo con {args.repetir} divisiones distintas ...")
-        robustez = repetir_divisiones(tabla, columnas, args.repetir, os.path.join(carpeta, "robustez_divisiones.csv"))
+    if repetir:
+        print(f"\nRepitiendo con {repetir} divisiones distintas ...")
+        robustez = repetir_divisiones(tabla, columnas, repetir, os.path.join(carpeta, "robustez_divisiones.csv"))
         print(robustez.round(3).to_string())
 
-    print(f"\nResultados en {carpeta}/")
+    ruta_modelo = guardar_modelos(entrenamiento, prueba, resultados, columnas, tabla_metricas, ruta_csv, carpeta)
+    print(f"\nModelos entrenados guardados en {ruta_modelo}")
+    print(f"Resultados en {carpeta}/")
+    return carpeta
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Clasificación sin demencia / con demencia (primera visita, OASIS-2).")
+    parser.add_argument("--csv", default=RUTA_CSV, help="Tabla de características (por defecto la de procesar_para_clasificar.py)")
+    parser.add_argument("--simulado", action="store_true", help="Usar datos inventados para probar el código")
+    parser.add_argument("--repetir", type=int, default=0, help="Repetir con N divisiones distintas (robustez)")
+    args = parser.parse_args()
+    try:
+        ejecutar_clasificacion(args.csv, repetir=args.repetir, simulado=args.simulado)
+    except FileNotFoundError as error:
+        raise SystemExit(str(error))
 
 
 if __name__ == "__main__":

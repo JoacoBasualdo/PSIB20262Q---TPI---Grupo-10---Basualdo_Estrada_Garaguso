@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from Funciones import Lectura
+from Funciones.Diagnostico import estado_modelo
 from main import RUTA_DATASET, RUTA_DATOS_CLINICOS, RUTA_MRBRAINS, ejecutar_pipeline
 
 VALORES_POR_DEFECTO = {
@@ -40,6 +41,7 @@ def hay_mrbrains():
 class PanelParametros(QWidget):
 
     ejecutar_solicitado = Signal(dict)
+    reentrenar_solicitado = Signal()
 
     def __init__(self):
         super().__init__()
@@ -50,6 +52,7 @@ class PanelParametros(QWidget):
         disposicion = QVBoxLayout(self)
         disposicion.addWidget(self._crear_grupo_paciente())
         disposicion.addWidget(self._crear_grupo_validacion())
+        disposicion.addWidget(self._crear_grupo_clasificador())
         disposicion.addWidget(self._crear_boton_avanzadas())
         disposicion.addWidget(self._crear_grupo_avanzadas())
         disposicion.addStretch()
@@ -106,6 +109,36 @@ class PanelParametros(QWidget):
         formulario.addRow(self.casilla_mrbrains)
 
         return grupo
+
+    # Estado del modelo entrenado y botón para volver a entrenar (clasificador.py).
+    # Con la misma tabla de la cohorte, re-entrenar da exactamente los mismos resultados
+    # (la división usa una semilla fija): solo hace falta la primera vez o si cambió la tabla.
+    def _crear_grupo_clasificador(self):
+        grupo = QGroupBox("Clasificador")
+        formulario = QFormLayout(grupo)
+
+        self.etiqueta_modelo = QLabel()
+        self.etiqueta_modelo.setWordWrap(True)
+        formulario.addRow(self.etiqueta_modelo)
+
+        self.boton_reentrenar = QPushButton("Re-entrenar")
+        self.boton_reentrenar.setCursor(Qt.PointingHandCursor)
+        self.boton_reentrenar.setToolTip(
+            "Entrena y evalúa los modelos con Resultados/Cohorte/caracteristicas_cohorte.csv. "
+            "Tarda unos minutos. Solo hace falta la primera vez o si cambió la tabla de la cohorte."
+        )
+        self.boton_reentrenar.clicked.connect(self.reentrenar_solicitado.emit)
+        formulario.addRow(self.boton_reentrenar)
+
+        self.actualizar_estado_modelo()
+        return grupo
+
+    def actualizar_estado_modelo(self):
+        try:
+            texto = estado_modelo()
+        except Exception as error:
+            texto = f"No se pudo leer el modelo guardado: {error}"
+        self.etiqueta_modelo.setText(texto)
 
     def _crear_boton_avanzadas(self):
         self.boton_avanzadas = QToolButton()

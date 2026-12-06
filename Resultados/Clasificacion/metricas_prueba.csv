@@ -1,0 +1,7 @@
+modelo,exactitud,sensibilidad,especificidad,auc,auc_ic95_inf,auc_ic95_sup,auc_validacion_cruzada,auc_vc_desvio,hiperparametros
+Random forest,0.6,0.308,0.824,0.688,0.477,0.866,0.811,0.042,"{'modelo__max_depth': None, 'modelo__max_features': 0.5, 'modelo__min_samples_leaf': 3}"
+Random forest + PCA,0.667,0.462,0.824,0.701,0.505,0.875,0.799,0.064,"{'modelo__max_depth': None, 'modelo__max_features': 'sqrt', 'modelo__min_samples_leaf': 1, 'pca__n_components': 0.95}"
+MLP,0.667,0.385,0.882,0.787,0.607,0.923,0.861,0.063,"{'modelo__alpha': 10.0, 'modelo__hidden_layer_sizes': (16,)}"
+MLP + PCA,0.633,0.385,0.824,0.747,0.552,0.907,0.859,0.04,"{'modelo__alpha': 3.0, 'modelo__hidden_layer_sizes': (16,), 'pca__n_components': 0.95}"
+Referencia: edad,0.533,0.077,0.882,0.505,0.293,0.722,0.529,0.065,{}
+Referencia: edad + nWBV,0.6,0.385,0.765,0.534,0.32,0.75,0.766,0.024,{}

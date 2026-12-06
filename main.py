@@ -105,6 +105,9 @@ RUTA_MRBRAINS = os.path.join(RUTA_DATASET, "MRBrainS18")
 # Etapas del pipeline (una por archivo de Funciones/). Todo lo que se imprime y cada figura
 # queda marcado con su etapa (Reporte.marcar_etapa); la interfaz muestra una pestaña por etapa.
 ETAPAS = ["Lectura", "Procesamiento", "Features", "Interpretación", "Validación"]
+# Pestaña extra de la interfaz: probabilidad de demencia del paciente según los modelos que
+# entrenó clasificador.py (ver Funciones/Diagnostico.py). Se muestra primera.
+ETAPA_DIAGNOSTICO = "Diagnóstico"
 
 
 # Procesa todas las visitas de un paciente: acondicionamiento, extracción del cerebro y
@@ -717,12 +720,16 @@ def ejecutar_pipeline(paciente_id=PACIENTES[0], cantidad_visitas=CANTIDAD_VISITA
     carpeta = os.path.join(RUTA_RESULTADOS, "Interfaz", paciente_id)
     os.makedirs(carpeta, exist_ok=True)
 
-    visitas = list(cargar_datos_clinicos(RUTA_DATOS_CLINICOS, paciente_id)["MRI ID"].head(cantidad_visitas))
-    total = 3 * len(visitas) + 2
+    clinicos = cargar_datos_clinicos(RUTA_DATOS_CLINICOS, paciente_id)
+    visitas = list(clinicos["MRI ID"].head(cantidad_visitas))
+    total = 3 * len(visitas) + 3
     avance = {"paso": 0}
 
     def aviso(etapa, subtitulo):
-        if etapa in ETAPAS[3:]:
+        if etapa == ETAPA_DIAGNOSTICO:
+            paso = 3 * len(visitas) + 2
+            texto = etapa
+        elif etapa in ETAPAS[3:]:
             paso = 3 * len(visitas) + ETAPAS.index(etapa) - 3
             texto = etapa
         else:
@@ -756,6 +763,10 @@ def ejecutar_pipeline(paciente_id=PACIENTES[0], cantidad_visitas=CANTIDAD_VISITA
                 visitas_test_retest=visitas_test_retest,
                 validar_mrbrains=validar_mrbrains,
                 al_guardar_grafico=Reporte.agregar_imagen)
+
+        Reporte.marcar_etapa(ETAPA_DIAGNOSTICO)
+        Reporte.agregar_subtitulo(f"Diagnóstico - {paciente_id}")
+        diagnosticar_paciente(datos, clinicos)
     finally:
         Reporte.al_cambiar_etapa(None)
 
@@ -766,8 +777,42 @@ def ejecutar_pipeline(paciente_id=PACIENTES[0], cantidad_visitas=CANTIDAD_VISITA
         "paciente": paciente_id,
         "datos": datos,
         "carpeta": os.path.abspath(carpeta),
-        "elementos": Reporte.elementos_por_etapa(ETAPAS),
+        "elementos": Reporte.elementos_por_etapa([ETAPA_DIAGNOSTICO] + ETAPAS),
     }
+
+
+# Probabilidad de demencia en CADA visita procesada del paciente, con los modelos entrenados
+# por clasificador.py: cartel con el resultado, tabla y evolución; después, el detalle de la
+# primera visita (todas sus características frente a la cohorte). Si todavía no hay modelo,
+# o algo falla, lo avisa sin cortar el resto.
+def diagnosticar_paciente(datos, clinicos):
+    try:
+        from Funciones.Diagnostico import (diagnosticar_visitas, imprimir_visitas, figura_veredicto,
+                                           figura_evolucion_visitas, imprimir_diagnostico, figura_diagnostico)
+        filas = []
+        for fila in datos.sort_values("visita").to_dict(orient="records"):
+            fila["sexo"] = clinicos.loc[clinicos["MRI ID"] == fila["mri_id"], "M/F"].iloc[0]
+            filas.append(fila)
+        if filas[0]["visita"] != 1:
+            print("AVISO: no se procesó la primera visita; el modelo se entrenó con primeras visitas.")
+
+        resultado = diagnosticar_visitas(filas)
+        if resultado is None:
+            print("Todavía no hay un modelo entrenado. Usar «Re-entrenar» en el panel de la izquierda "
+                  "(o correr python Funciones/clasificador.py).")
+            return None
+        Reporte.agregar_figura(figura_veredicto(resultado))
+        imprimir_visitas(resultado)
+        if len(resultado["visitas"]) > 1:
+            Reporte.agregar_figura(figura_evolucion_visitas(resultado))
+
+        Reporte.agregar_subtitulo("Detalle de la primera visita")
+        imprimir_diagnostico(resultado["primera"])
+        Reporte.agregar_figura(figura_diagnostico(resultado["primera"]))
+        return resultado
+    except Exception as error:
+        print(f"No se pudo calcular el diagnóstico: {type(error).__name__}: {error}")
+        return None
 
 
 def main():

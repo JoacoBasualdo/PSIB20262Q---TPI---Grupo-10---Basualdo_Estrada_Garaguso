@@ -93,3 +93,26 @@ class Trabajador(QObject):
         finally:
             sys.stdout = consola_original
             Reporte.cambiar_consola(consola_original)
+
+
+# Corre clasificador.py (entrenamiento y evaluación) en segundo plano, para el botón
+# "Re-entrenar" de la interfaz. Lo que imprime va a la consola de la interfaz.
+class TrabajadorClasificador(QObject):
+
+    texto_emitido = Signal(str)
+    terminado = Signal(str, float)
+    fallo = Signal(str, str)
+
+    def ejecutar(self):
+        consola_original = sys.stdout
+        inicio = time.perf_counter()
+        try:
+            sys.stdout = _EmisorTexto(self.texto_emitido)
+            from Funciones.Diagnostico import clasificador
+            carpeta = clasificador.ejecutar_clasificacion()
+        except Exception as error:
+            self.fallo.emit(mensaje_amigable(error), traceback.format_exc())
+        else:
+            self.terminado.emit(carpeta, time.perf_counter() - inicio)
+        finally:
+            sys.stdout = consola_original

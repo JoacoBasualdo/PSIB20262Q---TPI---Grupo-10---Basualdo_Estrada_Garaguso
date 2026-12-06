@@ -1,0 +1,8 @@
+,variables,permutacion_vc,permutacion_vc_desvio,impureza_suma
+Hipocampo,3,0.3156,0.0607,0.4945
+Edad y sexo,2,0.0322,0.0174,0.0766
+Ventrículos,2,0.0038,0.0097,0.0513
+Tejido cerebral,1,0.0007,0.0056,0.0375
+Textura 2D,8,-0.0014,0.0135,0.1142
+Textura 3D,8,-0.0038,0.017,0.1608
+Wavelets,4,-0.0082,0.0199,0.0651
