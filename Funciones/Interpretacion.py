@@ -6,7 +6,10 @@
 #   - Volumen cerebral: cambio desde MR1 y entre visitas, tasas en ml/año.
 #   - Ventrículos: cambio desde MR1 (ml, % y fracción ventricular).
 #   - Relación con la clínica: CDR y MMSE junto con los cambios morfológicos.
-#   - Textura del tejido periventricular: cambio de cada característica desde MR1.
+#   - Textura del tejido periventricular: cambio de cada característica desde MR1
+#     (GLCM 2D, GLCM 3D sin borde y wavelets).
+#   - Hipocampo: volumen, fracción y ocupación en cada visita y tasa de cambio.
+#   - Variación del umbral de k-medias entre visitas.
 # No procesa imágenes: solo trabaja sobre la tabla. Los gráficos están en Visualizacion.py.
 
 import numpy as np
@@ -431,19 +434,20 @@ def analizar_evolucion_clinica(datos):
 # TEXTURA DEL TEJIDO PERIVENTRICULAR
 # ============================================================
 
-# Para cada característica de textura (columnas 'textura_...' de la tabla de visitas):
+# Para cada característica de textura (columnas '<prefijo><caracteristica>' de la tabla):
 #   - cambio desde MR1 en % (cambio_<caracteristica>_pct)
 #   - tasa de cambio en % por año, como pendiente de la recta sobre todas las visitas
 #     dividida por el valor de MR1 (tasa_<caracteristica>_pct_anio)
+# prefijo: "textura_" (GLCM 2D), "textura3d_" (GLCM 3D sin borde) o "wavelet_".
 # Devuelve la tabla por visita con los cambios y un resumen por paciente con las tasas.
 def calcular_cambios_textura(datos, caracteristicas=("contraste", "homogeneidad", "energia",
-                                                     "correlacion", "entropia")):
-    columnas = [f"textura_{c}" for c in caracteristicas if f"textura_{c}" in datos.columns]
+                                                     "correlacion", "entropia"), prefijo="textura_"):
+    columnas = [f"{prefijo}{c}" for c in caracteristicas if f"{prefijo}{c}" in datos.columns]
     tabla = datos.copy().sort_values(["paciente", "anios_desde_primera", "visita"]).reset_index(drop=True)
     grupos = tabla.groupby("paciente", sort=False)
 
     for columna in columnas:
-        nombre = columna.replace("textura_", "")
+        nombre = columna[len(prefijo):]
         inicial = grupos[columna].transform(lambda x: x.iloc[0])
         tabla[f"cambio_{nombre}_pct"] = np.where(
             np.isfinite(inicial) & (inicial != 0),
@@ -460,7 +464,7 @@ def calcular_cambios_textura(datos, caracteristicas=("contraste", "homogeneidad"
             "anios_seguimiento": round(float(visitas["anios_desde_primera"].max()), 2),
         }
         for columna in columnas:
-            nombre = columna.replace("textura_", "")
+            nombre = columna[len(prefijo):]
             validas = visitas[np.isfinite(visitas[columna])]
             if len(validas) >= 2 and validas[columna].iloc[0] != 0:
                 pendiente = np.polyfit(validas["anios_desde_primera"], validas[columna], 1)[0]
@@ -565,3 +569,39 @@ def analizar_variacion_umbral(datos):
         })
 
     return pd.DataFrame(filas_visita), pd.DataFrame(filas_resumen)
+
+
+# ============================================================
+# HIPOCAMPO
+# ============================================================
+
+# Evolución del hipocampo en cada paciente:
+#   por_visita: volumen izquierdo, derecho y total, fracción y ocupación, y el cambio del
+#               volumen total desde MR1 (en %).
+#   resumen:    tasa de cambio por año (regresión lineal sobre todas las visitas, en % del
+#               valor de MR1) del volumen total, de la fracción y de la ocupación.
+def calcular_evolucion_hipocampo(datos):
+    columnas = ["volumen_hipocampo_izquierdo_ml", "volumen_hipocampo_derecho_ml", "volumen_hipocampo_ml",
+                "fraccion_hipocampal_pct", "ocupacion_hipocampal"]
+    presentes = [c for c in columnas if c in datos.columns]
+    tabla = datos.copy().sort_values(["paciente", "anios_desde_primera", "visita"]).reset_index(drop=True)
+    base = ["paciente", "grupo", "visita", "anios_desde_primera", "cdr", "mmse"]
+    tabla = tabla[[c for c in base if c in tabla.columns] + presentes]
+    grupos = tabla.groupby("paciente", sort=False)
+    if "volumen_hipocampo_ml" in tabla.columns:
+        inicial = grupos["volumen_hipocampo_ml"].transform(lambda x: x.iloc[0])
+        tabla["cambio_hipocampo_pct"] = np.where(inicial > 0, 100 * (tabla["volumen_hipocampo_ml"] - inicial) / inicial, np.nan)
+
+    resumen = []
+    for paciente, visitas in tabla.groupby("paciente", sort=False):
+        fila = {"paciente": paciente, "grupo": visitas["grupo"].iloc[0], "visitas": len(visitas),
+                "anios_seguimiento": round(float(visitas["anios_desde_primera"].max()), 2)}
+        for columna, nombre in (("volumen_hipocampo_ml", "volumen"), ("fraccion_hipocampal_pct", "fraccion"),
+                                ("ocupacion_hipocampal", "ocupacion")):
+            if columna in visitas.columns:
+                fila[f"{nombre}_inicial"] = round(float(visitas[columna].iloc[0]), 4)
+                fila[f"{nombre}_final"] = round(float(visitas[columna].iloc[-1]), 4)
+                tasa = _tasa_pct_anio(visitas["anios_desde_primera"], visitas[columna])
+                fila[f"tasa_{nombre}_pct_anio"] = round(tasa, 2) if np.isfinite(tasa) else np.nan
+        resumen.append(fila)
+    return tabla, pd.DataFrame(resumen)

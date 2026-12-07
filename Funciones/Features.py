@@ -1291,3 +1291,26 @@ def caracteristicas_wavelet(normalizada, mascara_banda, niveles=NIVELES_WAVELET,
         resultado[f"detalle_n{nivel}"] = energia_detalle
         resultado[f"relativa_n{nivel}"] = energia_detalle / (energia_detalle + energia_aproximacion)
     return resultado
+
+def mapas_wavelet(normalizada, mascara_banda, niveles=2, wavelet="haar"):
+    import pywt
+    if mascara_banda is None or not np.any(mascara_banda):
+        return {}
+    indices = np.argwhere(mascara_banda)
+    caja = tuple(slice(a, b) for a, b in zip(indices.min(axis=0), indices.max(axis=0) + 1))
+    banda = mascara_banda[caja]
+    imagen = normalizada[caja].astype(np.float64)
+    imagen = np.where(banda, imagen, imagen[banda].mean())
+    multiplo = 2 ** niveles
+    relleno = [(0, (-lado) % multiplo) for lado in imagen.shape]
+    imagen = np.pad(imagen, relleno, mode="edge")
+    coeficientes = pywt.swtn(imagen, wavelet, level=niveles, norm=True)
+    mapas = {}
+    for nivel in range(1, niveles + 1):
+        subbandas = coeficientes[-nivel]
+        detalle = sum(c ** 2 for nombre, c in subbandas.items() if nombre != "a" * imagen.ndim)
+        detalle = detalle[tuple(slice(0, n) for n in banda.shape)]
+        mapa = np.full(normalizada.shape, np.nan, dtype=np.float32)
+        mapa[caja] = np.where(banda, detalle, np.nan)
+        mapas[nivel] = mapa
+    return mapas

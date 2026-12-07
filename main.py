@@ -63,9 +63,9 @@ from Funciones.Features import (mascara_cerebro, mascara_cerebro_seguimiento, vo
                                 banda_periventricular, caracteristicas_textura, GROSOR_BANDA_MM,
                                 medir_hipocampo, banda_periventricular_sin_borde, caracteristicas_textura_3d,
                                 SEPARACION_VOLUMEN_PARCIAL_MM, caracteristicas_wavelet,
-                                tejido_con_umbral)
+                                tejido_con_umbral, mapas_wavelet)
 from Funciones.Interpretacion import (calcular_evolucion, resumir_pacientes, calcular_cambios_ventriculares, analizar_evolucion_clinica,
-                                      calcular_cambios_textura, analizar_variacion_umbral)
+                                      calcular_cambios_textura, analizar_variacion_umbral, calcular_evolucion_hipocampo)
 from Funciones.Validacion import (concordancia_oasis, imprimir_concordancia_oasis, test_retest, imprimir_test_retest,
                                   validacion_mrbrains, imprimir_validacion_mrbrains, validar_filtros_ventriculares,
                                   validar_longitudinal, guardar_test_retest_textura)
@@ -75,7 +75,7 @@ from Funciones.Visualizacion import (visualizar_planos_ortogonales, graficar_his
                                      graficar_analisis_clinico, graficar_concordancia_oasis,
                                      graficar_histograma_bias, visualizar_banda_textura, graficar_glcm, visualizar_hipocampo,
                                      graficar_evolucion_textura, graficar_tasas_textura, graficar_variacion_umbral,
-                                     graficar_centros_kmedias)
+                                     graficar_centros_kmedias, graficar_evolucion_hipocampo, visualizar_wavelet)
 from Funciones import Reporte
 
 RUTA_DATASET = "Dataset"
@@ -458,9 +458,16 @@ def procesar_paciente(paciente_id, cantidad_visitas=CANTIDAD_VISITAS, guardar_pd
             )
             Reporte.agregar_figura(fig_banda_3d)
 
+            # Wavelets: dónde está la energía de detalle de cada nivel dentro de la banda sin borde
+            mapas = mapas_wavelet(normalizada, mascara_banda_3d)
+            if mapas:
+                Reporte.agregar_figura(visualizar_wavelet(normalizada, mascara_banda_3d, mapas, mri_id, tamano_voxel))
+
             # La GLCM se muestra solo en la primera visita procesada, para explicar qué se mide
             if glcm is not None and falta_mostrar_original:
                 Reporte.agregar_figura(graficar_glcm(glcm, titulo=f"{mri_id} - GLCM de la banda periventricular"))
+            if glcm_3d is not None and falta_mostrar_original:
+                Reporte.agregar_figura(graficar_glcm(glcm_3d, titulo=f"{mri_id} - GLCM 3D de la banda sin borde"))
 
             fig_umbral = graficar_histograma_umbral(
                 normalizada[mascara], umbral, centros,
@@ -614,6 +621,40 @@ def interpretar(datos, carpeta_resultados=RUTA_RESULTADOS, al_guardar_grafico=No
             print(f"Gráfico de tasas de textura guardado en: {ruta}")
             rutas_graficos.append(ruta)
 
+    # Textura 3D sin borde y wavelets: mismo análisis que la textura 2D
+    otras_texturas = [
+        ("textura3d_", ("contraste", "homogeneidad", "energia", "entropia"), "textura3d",
+         "TEXTURA 3D SIN BORDE", "Textura 3D sin borde"),
+        ("wavelet_", ("detalle_n1", "relativa_n1", "detalle_n2", "relativa_n2"), "wavelet",
+         "WAVELETS", "Energía wavelet"),
+    ]
+    for prefijo, caracteristicas, archivo, encabezado, titulo in otras_texturas:
+        if f"{prefijo}{caracteristicas[0]}" not in datos.columns:
+            continue
+        visitas_tex, resumen_tex = calcular_cambios_textura(datos, caracteristicas, prefijo=prefijo)
+        resumen_tex.to_csv(os.path.join(carpeta_resultados, f"resumen_{archivo}.csv"), index=False)
+        print(f"\n========== {encabezado}: TASA DE CAMBIO (% por año) ==========")
+        print(resumen_tex.to_string(index=False))
+        for ruta in graficar_evolucion_textura(visitas_tex, carpeta_graficos, caracteristicas,
+                                               nombre_archivo=archivo, titulo=titulo):
+            print(f"Gráfico guardado en: {ruta}")
+            rutas_graficos.append(ruta)
+        if len(resumen_tex) > 0:
+            ruta = graficar_tasas_textura(resumen_tex, os.path.join(carpeta_graficos, f"tasas_{archivo}_pacientes.png"),
+                                          caracteristicas, titulo=f"Tasa de cambio - {titulo}")
+            rutas_graficos.append(ruta)
+
+    # Hipocampo entre visitas
+    if "volumen_hipocampo_ml" in datos.columns:
+        hipocampo_visitas, hipocampo_resumen = calcular_evolucion_hipocampo(datos)
+        hipocampo_visitas.to_csv(os.path.join(carpeta_resultados, "evolucion_hipocampo.csv"), index=False)
+        hipocampo_resumen.to_csv(os.path.join(carpeta_resultados, "resumen_hipocampo.csv"), index=False)
+        print("\n========== HIPOCAMPO: TASA DE CAMBIO (% por año) ==========")
+        print(hipocampo_resumen.to_string(index=False))
+        for ruta in graficar_evolucion_hipocampo(hipocampo_visitas, carpeta_graficos):
+            print(f"Gráfico de hipocampo guardado en: {ruta}")
+            rutas_graficos.append(ruta)
+
     # Variación del umbral de k-medias: ¿cuánto de la atrofia se debe a que cambió el umbral?
     if "volumen_tejido_umbral_fijo_ml" in datos.columns:
         umbral_visitas, umbral_resumen = analizar_variacion_umbral(datos)
@@ -716,7 +757,7 @@ def validar(datos, carpeta_resultados=RUTA_RESULTADOS, pacientes=PACIENTES,
 def ejecutar_pipeline(paciente_id=PACIENTES[0], cantidad_visitas=CANTIDAD_VISITAS,
                       validar_concordancia_oasis=True, validar_test_retest=False,
                       visitas_test_retest=VISITAS_TEST_RETEST, validar_mrbrains=False,
-                      al_progreso=None):
+                      validar_filtros=False, al_progreso=None):
     carpeta = os.path.join(RUTA_RESULTADOS, "Interfaz", paciente_id)
     os.makedirs(carpeta, exist_ok=True)
 
@@ -762,7 +803,8 @@ def ejecutar_pipeline(paciente_id=PACIENTES[0], cantidad_visitas=CANTIDAD_VISITA
                 validar_test_retest=validar_test_retest,
                 visitas_test_retest=visitas_test_retest,
                 validar_mrbrains=validar_mrbrains,
-                al_guardar_grafico=Reporte.agregar_imagen)
+                al_guardar_grafico=Reporte.agregar_imagen,
+                validar_filtros=validar_filtros)
 
         Reporte.marcar_etapa(ETAPA_DIAGNOSTICO)
         Reporte.agregar_subtitulo(f"Diagnóstico - {paciente_id}")

@@ -1,0 +1,2 @@
+paciente,grupo,visita,anios_desde_primera,umbral_tejido,cambio_umbral,volumen_tejido_ml,volumen_tejido_umbral_fijo_ml,diferencia_ml,diferencia_pct,centro_oscuro,cambio_centro_oscuro,centro_gris,cambio_centro_gris,centro_blanca,cambio_centro_blanca
+OAS2_0020,Converted,1,0.0,0.2034,0.0,1123.4,1123.4,0.0,0.0,0.092,0.0,0.3147,0.0,0.5388,0.0

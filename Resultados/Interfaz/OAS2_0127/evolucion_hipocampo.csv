@@ -1,0 +1,3 @@
+paciente,grupo,visita,anios_desde_primera,cdr,mmse,volumen_hipocampo_izquierdo_ml,volumen_hipocampo_derecho_ml,volumen_hipocampo_ml,fraccion_hipocampal_pct,ocupacion_hipocampal,cambio_hipocampo_pct
+OAS2_0127,Converted,1,0.0,0.0,29.0,3.21,3.44,6.65,0.3978,0.7617,0.0
+OAS2_0127,Converted,2,2.33,0.5,29.0,3.23,3.47,6.7,0.4011,0.7679,0.7518796992481176

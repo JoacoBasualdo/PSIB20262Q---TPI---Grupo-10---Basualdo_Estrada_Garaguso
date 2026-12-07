@@ -108,6 +108,11 @@ class PanelParametros(QWidget):
             self.casilla_mrbrains.setToolTip("Para habilitarla, descomprimir training.zip en Dataset/MRBrainS18/.")
         formulario.addRow(self.casilla_mrbrains)
 
+        self.casilla_filtros = QCheckBox("Ruido Rician y filtros (lento)")
+        self.casilla_filtros.setToolTip("Compara filtros de suavizado sobre un fantoma con ruido Rician y sobre "
+                                        "la primera visita del paciente (Dice, error de borde y volumen).")
+        formulario.addRow(self.casilla_filtros)
+
         return grupo
 
     # Estado del modelo entrenado y botón para volver a entrenar (clasificador.py).
@@ -172,6 +177,7 @@ class PanelParametros(QWidget):
         self.casilla_oasis.setChecked(v["validar_concordancia_oasis"])
         self.casilla_test_retest.setChecked(v["validar_test_retest"])
         self.casilla_mrbrains.setChecked(v["validar_mrbrains"] and self.mrbrains_disponible)
+        self.casilla_filtros.setChecked(v.get("validar_filtros", False))
         self.campo_visitas_test_retest.setValue(v["visitas_test_retest"])
 
     def _al_desplegar_avanzadas(self, desplegado):
@@ -225,6 +231,7 @@ class PanelParametros(QWidget):
             "validar_test_retest": self.casilla_test_retest.isChecked(),
             "visitas_test_retest": self.campo_visitas_test_retest.value(),
             "validar_mrbrains": self.casilla_mrbrains.isChecked(),
+            "validar_filtros": self.casilla_filtros.isChecked(),
         }
 
     def _validar(self, parametros):

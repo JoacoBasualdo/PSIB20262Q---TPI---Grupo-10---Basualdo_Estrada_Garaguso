@@ -4,7 +4,8 @@
 # Todas las figuras del proyecto:
 #   - Imágenes: cortes ortogonales, contornos de máscaras, ventrículos, comparación MR1/última.
 #   - Histogramas: intensidades por visita y umbral de tejido.
-#   - Evolución: volumen cerebral, ventrículos, fracción ventricular, análisis clínico.
+#   - Evolución: volumen cerebral, ventrículos, fracción ventricular, hipocampo, textura
+#     (2D, 3D y wavelets), análisis clínico.
 #   - Validación: concordancia con OASIS y comparación con MRBrainS18.
 
 import os
@@ -900,9 +901,19 @@ def graficar_glcm(glcm, titulo="Matriz de co-ocurrencia (GLCM)"):
 
 
 # Un gráfico por paciente: cambio de las características de textura desde MR1 (en %),
-# con el cambio del volumen ventricular como referencia.
+# con el cambio del volumen ventricular como referencia. Sirve para la GLCM 2D, la 3D y las
+# wavelets: 'nombre_archivo' y 'titulo' distinguen cada familia.
+NOMBRES_CARACTERISTICAS = {"detalle_n1": "Detalle nivel 1 (1-2 mm)", "relativa_n1": "Relativa nivel 1",
+                           "detalle_n2": "Detalle nivel 2 (2-4 mm)", "relativa_n2": "Relativa nivel 2"}
+
+
+def _nombre_caracteristica(c):
+    return NOMBRES_CARACTERISTICAS.get(c, c.capitalize())
+
+
 def graficar_evolucion_textura(tabla, carpeta_salida,
-                               caracteristicas=("contraste", "homogeneidad", "energia", "entropia")):
+                               caracteristicas=("contraste", "homogeneidad", "energia", "entropia"),
+                               nombre_archivo="textura", titulo="Textura periventricular"):
     os.makedirs(carpeta_salida, exist_ok=True)
     marcadores = ["o", "s", "^", "D", "v"]
     rutas = []
@@ -913,7 +924,7 @@ def graficar_evolucion_textura(tabla, carpeta_salida,
             columna = f"cambio_{caracteristica}_pct"
             if columna in visitas.columns:
                 eje.plot(visitas["anios_desde_primera"], visitas[columna], marker=marcador,
-                         label=caracteristica.capitalize())
+                         label=_nombre_caracteristica(caracteristica))
         if "volumen_ventricular_ml" in visitas.columns:
             inicial = visitas["volumen_ventricular_ml"].iloc[0]
             if np.isfinite(inicial) and inicial > 0:
@@ -922,11 +933,11 @@ def graficar_evolucion_textura(tabla, carpeta_salida,
                          color="gray", linestyle="--", label="Volumen ventricular (referencia)")
         eje.axhline(0, color="gray", linewidth=1, linestyle=":")
         eje.set(xlabel="Años desde la primera visita", ylabel="Cambio respecto de MR1 (%)",
-                title=f"Textura periventricular - {paciente} ({visitas['grupo'].iloc[0]})")
+                title=f"{titulo} - {paciente} ({visitas['grupo'].iloc[0]})")
         eje.grid(alpha=0.3)
         eje.legend()
         fig.tight_layout()
-        ruta = os.path.join(carpeta_salida, f"textura_{paciente}.png")
+        ruta = os.path.join(carpeta_salida, f"{nombre_archivo}_{paciente}.png")
         fig.savefig(ruta, dpi=170, bbox_inches="tight")
         plt.close(fig)
         rutas.append(ruta)
@@ -935,18 +946,19 @@ def graficar_evolucion_textura(tabla, carpeta_salida,
 
 # Tasa de cambio por año (% respecto de MR1) de algunas características, para todos los
 # pacientes en un mismo gráfico de barras, con el grupo de cada uno en el eje.
-def graficar_tasas_textura(resumen, ruta_salida, caracteristicas=("contraste", "homogeneidad", "entropia")):
+def graficar_tasas_textura(resumen, ruta_salida, caracteristicas=("contraste", "homogeneidad", "entropia"),
+                           titulo="Tasa de cambio de la textura periventricular por paciente"):
     columnas = [f"tasa_{c}_pct_anio" for c in caracteristicas if f"tasa_{c}_pct_anio" in resumen.columns]
     fig, eje = plt.subplots(figsize=(10, 5))
     posiciones = np.arange(len(resumen))
     ancho = 0.8 / max(len(columnas), 1)
     for k, columna in enumerate(columnas):
         eje.bar(posiciones + (k - (len(columnas) - 1) / 2) * ancho, resumen[columna], width=ancho,
-                label=columna.replace("tasa_", "").replace("_pct_anio", "").capitalize())
+                label=_nombre_caracteristica(columna.replace("tasa_", "").replace("_pct_anio", "")))
     eje.set_xticks(posiciones)
     eje.set_xticklabels([f"{p}\n{g}" for p, g in zip(resumen["paciente"], resumen["grupo"])])
     eje.axhline(0, color="gray", linewidth=1)
-    eje.set(ylabel="Tasa de cambio (% por año)", title="Tasa de cambio de la textura periventricular por paciente")
+    eje.set(ylabel="Tasa de cambio (% por año)", title=titulo)
     eje.grid(axis="y", alpha=0.3)
     eje.legend()
     fig.tight_layout()
@@ -1194,3 +1206,75 @@ def graficar_test_retest_textura(resumen, ruta):
     fig.savefig(ruta, dpi=180)
     plt.close(fig)
     return str(ruta)
+
+
+# =============================================================================
+# HIPOCAMPO Y WAVELETS
+# =============================================================================
+
+# Un gráfico por paciente: volumen del hipocampo (izquierdo, derecho y total) en cada visita,
+# con el CDR en un eje secundario para ver si la pérdida acompaña al deterioro clínico.
+def graficar_evolucion_hipocampo(tabla, carpeta_salida):
+    os.makedirs(carpeta_salida, exist_ok=True)
+    rutas = []
+    curvas = [("volumen_hipocampo_ml", "Total", "#A0325B", "-", "o"),
+              ("volumen_hipocampo_izquierdo_ml", "Izquierdo", "tab:blue", "--", "s"),
+              ("volumen_hipocampo_derecho_ml", "Derecho", "tab:green", "--", "^")]
+    for paciente, visitas in tabla.groupby("paciente", sort=False):
+        visitas = visitas.sort_values("anios_desde_primera")
+        fig, eje = plt.subplots(figsize=(9, 5))
+        lineas = []
+        for columna, nombre, color, estilo, marcador in curvas:
+            if columna in visitas.columns:
+                lineas += eje.plot(visitas["anios_desde_primera"], visitas[columna], color=color,
+                                   linestyle=estilo, marker=marcador, label=nombre)
+        eje.set(xlabel="Años desde la primera visita", ylabel="Volumen hipocampal (ml)",
+                title=f"Hipocampo - {paciente} ({visitas['grupo'].iloc[0]})")
+        eje.grid(alpha=0.3)
+        if "cdr" in visitas.columns:
+            eje_cdr = eje.twinx()
+            lineas += eje_cdr.step(visitas["anios_desde_primera"], visitas["cdr"], where="post",
+                                   color="gray", alpha=0.7, label="CDR")
+            eje_cdr.set_ylim(-0.2, 3.2)
+            eje_cdr.set_ylabel("CDR")
+        if "cambio_hipocampo_pct" in visitas.columns and len(visitas) > 1:
+            cambio = visitas["cambio_hipocampo_pct"].iloc[-1]
+            eje.text(0.01, 0.03, f"Cambio total desde MR1: {cambio:+.1f} %", transform=eje.transAxes, fontsize=9)
+        eje.legend(lineas, [l.get_label() for l in lineas], fontsize=8, loc="upper right")
+        fig.tight_layout()
+        ruta = os.path.join(carpeta_salida, f"hipocampo_{paciente}.png")
+        fig.savefig(ruta, dpi=170, bbox_inches="tight")
+        plt.close(fig)
+        rutas.append(ruta)
+    return rutas
+
+
+# Figura de control de las wavelets en una visita: un corte axial con la banda sin borde y,
+# al lado, la energía de detalle de cada nivel dentro de la banda. Zonas brillantes = cambios
+# de intensidad a esa escala (nivel 1: granulado fino de 1-2 mm; nivel 2: manchas de 2-4 mm).
+def visualizar_wavelet(normalizada, mascara_banda, mapas, titulo, tamano_voxel=(1.0, 1.0, 1.25)):
+    from matplotlib.colors import ListedColormap
+    corte = int(np.argmax(mascara_banda.sum(axis=(0, 2)))) if np.any(mascara_banda) else normalizada.shape[1] // 2
+    aspecto = tamano_voxel[0] / tamano_voxel[2]
+    imagen = np.flipud(normalizada[:, corte, :])
+    banda = np.flipud(mascara_banda[:, corte, :]).astype(float)
+    niveles = sorted(mapas)
+    fig, ejes = plt.subplots(1, 1 + len(niveles), figsize=(5 * (1 + len(niveles)), 5))
+    ejes = np.atleast_1d(ejes)
+    ejes[0].imshow(imagen, cmap="gray", aspect=aspecto)
+    ejes[0].imshow(np.ma.masked_where(banda < 0.5, banda), cmap=ListedColormap(["magenta"]), alpha=0.45, aspect=aspecto)
+    ejes[0].set_title("Banda sin borde (1-5 mm)")
+    escalas = {1: "1-2 mm", 2: "2-4 mm"}
+    for eje, nivel in zip(ejes[1:], niveles):
+        # Cada nivel con su propia escala de colores (el nivel 2 tiene mucha menos energía)
+        validos = mapas[nivel][np.isfinite(mapas[nivel])]
+        maximo = float(np.percentile(validos, 99)) if validos.size else 1.0
+        mapa = np.flipud(mapas[nivel][:, corte, :])
+        eje.imshow(imagen, cmap="gray", aspect=aspecto)
+        capa = eje.imshow(np.ma.masked_invalid(mapa), cmap="magma", vmin=0, vmax=maximo, aspect=aspecto)
+        eje.set_title(f"Energía de detalle - nivel {nivel} ({escalas.get(nivel, '')})")
+        fig.colorbar(capa, ax=eje, fraction=0.046, pad=0.02, format="%.1e")
+    for eje in ejes:
+        eje.axis("off")
+    fig.suptitle(f"{titulo} - Textura por wavelets (Haar)")
+    return fig

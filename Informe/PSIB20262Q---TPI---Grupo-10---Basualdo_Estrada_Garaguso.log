@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.9.8)  7 DEC 2026 15:12
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.9.8)  7 DEC 2026 16:10
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -571,72 +571,85 @@ LaTeX Info: Redefining \% on input line 1.
 \tf@toc=\write4
 \openout4 = `PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.toc'.
 
- [2] [3] [4] [5] [6{c:/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc}] [7] [8] [9]
-Underfull \hbox (badness 10000) in paragraph at lines 272--272
+ [2] [3] [4] [5] [6{c:/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc}]
+<Imagenes/TejidoCerebral.png, id=175, 551.56062pt x 199.24437pt>
+File: Imagenes/TejidoCerebral.png Graphic file (type png)
+<use Imagenes/TejidoCerebral.png>
+Package pdftex.def Info: Imagenes/TejidoCerebral.png  used on input line 221.
+(pdftex.def)             Requested size: 187.78922pt x 67.83643pt.
+<Imagenes/banda_textura.png, id=177, 477.785pt x 170.13562pt>
+File: Imagenes/banda_textura.png Graphic file (type png)
+<use Imagenes/banda_textura.png>
+Package pdftex.def Info: Imagenes/banda_textura.png  used on input line 224.
+(pdftex.def)             Requested size: 187.78922pt x 66.86923pt.
+ [7 <./Imagenes/TejidoCerebral.png> <./Imagenes/banda_textura.png>] [8] [9]
+<../Resultados/Graficos/ValidacionMRBrainS/ventriculos_sujeto_1.png, id=206, 1043.69925pt x 357.7365pt>
+File: ../Resultados/Graficos/ValidacionMRBrainS/ventriculos_sujeto_1.png Graphic file (type png)
+<use ../Resultados/Graficos/ValidacionMRBrainS/ventriculos_sujeto_1.png>
+Package pdftex.def Info: ../Resultados/Graficos/ValidacionMRBrainS/ventriculos_sujeto_1.png  used on input line 275.
+(pdftex.def)             Requested size: 196.32687pt x 67.2883pt.
+
+Underfull \hbox (badness 10000) in paragraph at lines 291--291
 []|\T1/cmr/m/n/10 Concordancia con
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 273--273
+Underfull \hbox (badness 10000) in paragraph at lines 292--292
 []|\T1/cmr/m/n/10 Bland-Altman nWBV
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 274--274
+Underfull \hbox (badness 10000) in paragraph at lines 293--293
 []|\T1/cmr/m/n/10 Entre vi-si-tas
  []
 
 
-Underfull \hbox (badness 3590) in paragraph at lines 275--276
+Underfull \hbox (badness 3590) in paragraph at lines 294--295
 []|\T1/cmr/m/n/10 sin fil-tro 0,56 / +121$ $%; gauss
  []
 
-[10]
-Overfull \hbox (15.70526pt too wide) in paragraph at lines 304--305
+
+Overfull \hbox (15.70526pt too wide) in paragraph at lines 323--324
 []\T1/cmr/m/n/10.95 El pa-cien-te sano pre-sen-tó la me-nor atro-fia y la me-nor ex-pan-sión ven-tri-cu-lar, y OAS2_0048,
  []
 
-<../Resultados/Clasificacion/curvas_roc.png, id=205, 469.755pt x 433.62pt>
+[10 <../Resultados/Graficos/ValidacionMRBrainS/ventriculos_sujeto_1.png>] [11]
+<../Resultados/Clasificacion/curvas_roc.png, id=228, 469.755pt x 433.62pt>
 File: ../Resultados/Clasificacion/curvas_roc.png Graphic file (type png)
 <use ../Resultados/Clasificacion/curvas_roc.png>
-Package pdftex.def Info: ../Resultados/Clasificacion/curvas_roc.png  used on input line 332.
-(pdftex.def)             Requested size: 192.0548pt x 177.28249pt.
-[11] [12 <../Resultados/Clasificacion/curvas_roc.png>] [13]
-<Imagenes/banda_textura.png, id=233, 477.785pt x 170.13562pt>
-File: Imagenes/banda_textura.png Graphic file (type png)
-<use Imagenes/banda_textura.png>
-Package pdftex.def Info: Imagenes/banda_textura.png  used on input line 365.
-(pdftex.def)             Requested size: 362.77524pt x 129.1798pt.
-<Imagenes/glcm_textura.png, id=235, 286.57062pt x 260.47313pt>
+Package pdftex.def Info: ../Resultados/Clasificacion/curvas_roc.png  used on input line 351.
+(pdftex.def)             Requested size: 119.50105pt x 110.30367pt.
+<../Resultados/Clasificacion/converted_probabilidades.png, id=229, 910.602pt x 325.215pt>
+File: ../Resultados/Clasificacion/converted_probabilidades.png Graphic file (type png)
+<use ../Resultados/Clasificacion/converted_probabilidades.png>
+Package pdftex.def Info: ../Resultados/Clasificacion/converted_probabilidades.png  used on input line 354.
+(pdftex.def)             Requested size: 256.0774pt x 91.45656pt.
+ [12 <../Resultados/Clasificacion/curvas_roc.png> <../Resultados/Clasificacion/converted_probabilidades.png>] [13]
+<Imagenes/glcm_textura.png, id=248, 286.57062pt x 260.47313pt>
 File: Imagenes/glcm_textura.png Graphic file (type png)
 <use Imagenes/glcm_textura.png>
-Package pdftex.def Info: Imagenes/glcm_textura.png  used on input line 374.
+Package pdftex.def Info: Imagenes/glcm_textura.png  used on input line 387.
 (pdftex.def)             Requested size: 256.0774pt x 232.7623pt.
-<../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png, id=236, 642.35277pt x 353.27277pt>
+<../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png, id=249, 642.35277pt x 353.27277pt>
 File: ../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png Graphic file (type png)
 <use ../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png>
-Package pdftex.def Info: ../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png  used on input line 381.
+Package pdftex.def Info: ../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png  used on input line 394.
 (pdftex.def)             Requested size: 362.77524pt x 199.51323pt.
  [14
 
- <./Imagenes/banda_textura.png> <./Imagenes/glcm_textura.png>]
-<../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png, id=245, 604.09218pt x 924.20576pt>
+ <./Imagenes/glcm_textura.png>]
+<../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png, id=256, 604.09218pt x 924.20576pt>
 File: ../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png Graphic file (type png)
 <use ../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png>
-Package pdftex.def Info: ../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png  used on input line 390.
+Package pdftex.def Info: ../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png  used on input line 403.
 (pdftex.def)             Requested size: 234.73653pt x 359.12729pt.
  [15 <../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png>]
-<Imagenes/TejidoCerebral.png, id=252, 551.56062pt x 199.24437pt>
-File: Imagenes/TejidoCerebral.png Graphic file (type png)
-<use Imagenes/TejidoCerebral.png>
-Package pdftex.def Info: Imagenes/TejidoCerebral.png  used on input line 398.
-(pdftex.def)             Requested size: 234.73653pt x 84.79478pt.
-<Imagenes/Concordancia.png, id=253, 375.4025pt x 283.0575pt>
+<Imagenes/Concordancia.png, id=263, 375.4025pt x 283.0575pt>
 File: Imagenes/Concordancia.png Graphic file (type png)
 <use Imagenes/Concordancia.png>
-Package pdftex.def Info: Imagenes/Concordancia.png  used on input line 406.
+Package pdftex.def Info: Imagenes/Concordancia.png  used on input line 414.
 (pdftex.def)             Requested size: 234.73653pt x 176.99687pt.
- [16 <../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png> <./Imagenes/TejidoCerebral.png>] [17 <./Imagenes/Concordancia.png>] [18
+ [16 <../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png>] [17 <./Imagenes/Concordancia.png>] [18
 
 ] [19] (./PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.aux
 LaTeX Info: Redefining \. on input line 12.
@@ -650,18 +663,18 @@ Package rerunfilecheck Info: File `PSIB20262Q---TPI---Grupo-10---Basualdo_Estrad
 (rerunfilecheck)             Checksum: AE126BAF104422169A4D93EC2D1647D5;3580.
  ) 
 Here is how much of TeX's memory you used:
- 19477 strings out of 467099
- 379029 string characters out of 5412503
- 782169 words of memory out of 5000000
- 48504 multiletter control sequences out of 15000+600000
+ 19504 strings out of 467099
+ 380217 string characters out of 5412503
+ 785338 words of memory out of 5000000
+ 48531 multiletter control sequences out of 15000+600000
  654690 words of font info for 103 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  74i,13n,80p,1509b,1176s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbi1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx0900.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1000.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1440.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx2074.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1440.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1728.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm0800.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm0900.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1000.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfti0900.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfti1000.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfti1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sftt1095.pfb>
-Output written on PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.pdf (19 pages, 2426135 bytes).
+Output written on PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.pdf (19 pages, 2981359 bytes).
 PDF statistics:
- 423 PDF objects out of 1000 (max. 8388607)
- 323 compressed objects within 4 object streams
+ 431 PDF objects out of 1000 (max. 8388607)
+ 327 compressed objects within 4 object streams
  66 named destinations out of 1000 (max. 500000)
- 228 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 238 words of extra memory for PDF output out of 10000 (max. 10000000)
 
