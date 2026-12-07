@@ -307,7 +307,6 @@ El umbral de tejido de OAS2\_0070 varió 0,01 entre visitas (coeficiente de vari
 
 \subsection{Clasificación}
 
-% Completar con Resultados/Clasificacion/metricas_prueba.csv
 \begin{table}[!htb]
     \centering
     \small
@@ -315,12 +314,12 @@ El umbral de tejido de OAS2\_0070 varió 0,01 entre visitas (coeficiente de vari
         \toprule
         \textbf{Modelo} & \textbf{AUC (IC 95\%)} & \textbf{AUC VC} & \textbf{Sensib.} & \textbf{Especif.} \\
         \midrule
-        Random forest           & \completar{} & \completar{} & \completar{} & \completar{} \\
-        Random forest + PCA     & \completar{} & \completar{} & \completar{} & \completar{} \\
-        MLP                     & \completar{} & \completar{} & \completar{} & \completar{} \\
-        MLP + PCA               & \completar{} & \completar{} & \completar{} & \completar{} \\
-        Referencia: edad        & \completar{} & \completar{} & \completar{} & \completar{} \\
-        Referencia: edad + nWBV & \completar{} & \completar{} & \completar{} & \completar{} \\
+        Random forest           & 0,71 (0,50--0,88) & 0,82 & 0,38 & 0,82 \\
+        Random forest + PCA     & 0,73 (0,53--0,90) & 0,79 & 0,31 & 0,82 \\
+        MLP                     & 0,79 (0,61--0,92) & 0,86 & 0,38 & 0,88 \\
+        MLP + PCA               & 0,74 (0,55--0,90) & 0,86 & 0,38 & 0,82 \\
+        Referencia: edad        & 0,51 (0,29--0,72) & 0,53 & 0,08 & 0,88 \\
+        Referencia: edad + nWBV & 0,53 (0,32--0,75) & 0,77 & 0,38 & 0,76 \\
         \bottomrule
     \end{tabular}
     \caption{Desempeño en el conjunto de prueba ($n = 30$). AUC VC: media de la validación cruzada en entrenamiento. Sensib.\ y especif.: sensibilidad y especificidad con umbral de 0,5.}
@@ -334,13 +333,13 @@ El umbral de tejido de OAS2\_0070 varió 0,01 entre visitas (coeficiente de vari
     \label{fig:roc}
 \end{figure}
 
-Las medidas de imagen distinguieron mejor a los sujetos sin y con demencia que la edad y el nWBV de OASIS, con todos los modelos y con o sin PCA (Tabla~\ref{tab:clasificacion} y Figura~\ref{fig:roc}). Al repetir el procedimiento con 10 divisiones, el AUC varió entre 0,75 y 0,98, lo que muestra la influencia de qué sujetos integran la prueba. La familia hipocampal fue la de mayor importancia. Los \textit{converted} recibieron en su primera visita probabilidades intermedias entre los sanos estables y los dementes, aunque la diferencia con los sanos no fue estadísticamente significativa (\completar{valor p}).
+Las medidas de imagen distinguieron mejor a los sujetos sin y con demencia que la edad y el nWBV de OASIS, con todos los modelos y con o sin PCA (Tabla~\ref{tab:clasificacion} y Figura~\ref{fig:roc}). El MLP obtuvo el mayor AUC (0,79 en la prueba y 0,83 $\pm$ 0,07 en 10 divisiones distintas, frente a 0,71 $\pm$ 0,10 de la edad y el nWBV); su AUC varió entre 0,75 y 0,98 según la división, lo que muestra la influencia de qué sujetos integran la prueba. La familia hipocampal fue la de mayor importancia. Los \textit{converted} recibieron en su primera visita probabilidades intermedias entre los sanos estables y los dementes, aunque la diferencia con los sanos no fue estadísticamente significativa ($p = 0{,}18$ con el MLP y $0{,}41$ con el \textit{random forest}; prueba de Mann-Whitney).
 
 \section{Conclusiones}
 
 \subsection{Discusión}
 
-Se cumplieron los objetivos de segmentación (Dice 0,84, $r = 0{,}98$), repetibilidad (0,55\% y 0,48\%), detectabilidad (cambio ventricular de 16 a 97 veces el error) y concordancia (cocientes de 1,02 a 1,56), \completar{y el de clasificación}. Aunque el error test-retest relativo fue similar para tejido y ventrículos, los ventrículos cambian más rápido (2 a 9\% anual, frente a 0,6 a 2,2\%), por lo que su crecimiento fue prácticamente monótono, mientras que el tejido fluctuó. Lo mismo muestran el análisis entre visitas (el cambio ajustado superó 9,2 veces la dispersión residual en los ventrículos y solo 0,25 veces en el tejido) y la sensibilidad al umbral, cuyo efecto sobre el tejido es comparable a la atrofia anual de un sujeto sano. Por eso las tendencias se estimaron por regresión sobre todas las visitas. El paciente sano también mostró expansión ventricular, compatible con el envejecimiento normal, pero OAS2\_0048 la presentó a una velocidad cuatro veces mayor.
+Se cumplieron los objetivos de segmentación (Dice 0,84, $r = 0{,}98$), repetibilidad (0,55\% y 0,48\%), detectabilidad (cambio ventricular de 16 a 97 veces el error) y concordancia (cocientes de 1,02 a 1,56), y clasificación (AUC de 0,79 frente a 0,51 de la edad). Aunque el error test-retest relativo fue similar para tejido y ventrículos, los ventrículos cambian más rápido (2 a 9\% anual, frente a 0,6 a 2,2\%), por lo que su crecimiento fue prácticamente monótono, mientras que el tejido fluctuó. Lo mismo muestran el análisis entre visitas (el cambio ajustado superó 9,2 veces la dispersión residual en los ventrículos y solo 0,25 veces en el tejido) y la sensibilidad al umbral, cuyo efecto sobre el tejido es comparable a la atrofia anual de un sujeto sano. Por eso las tendencias se estimaron por regresión sobre todas las visitas. El paciente sano también mostró expansión ventricular, compatible con el envejecimiento normal, pero OAS2\_0048 la presentó a una velocidad cuatro veces mayor.
 
 En la clasificación, la región hipocampal fue la más influyente, en concordancia con que es de las primeras estructuras afectadas por la enfermedad. Los ventrículos, el marcador más robusto en el seguimiento de un paciente, discriminan menos entre sujetos porque su tamaño varía mucho entre personas. La baja sensibilidad se debe a los sujetos con CDR 0,5, cuyos cambios se superponen con los del envejecimiento normal. Que los \textit{converted} reciban probabilidades intermedias sugiere que el modelo capta cambios previos al diagnóstico clínico, aunque 14 sujetos no alcanzan para confirmarlo. Por último, la textura 3D sin borde fue más repetible que la 2D, aunque sus cambios no pueden atribuirse solo al tejido, ya que la banda se redefine en cada visita.
 
