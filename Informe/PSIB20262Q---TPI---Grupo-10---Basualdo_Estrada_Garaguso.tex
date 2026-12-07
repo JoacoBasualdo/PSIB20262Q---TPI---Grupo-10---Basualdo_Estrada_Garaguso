@@ -462,6 +462,141 @@ La Figura~\ref{fig:comparacion} muestra la comparación anatómica entre la prim
 
 El análisis de textura periventricular del paciente OAS2\_0048 mostró un aumento general del contraste y la entropía, acompañado de una disminución de la homogeneidad y la energía, aunque con variaciones entre visitas. La región analizada, su matriz GLCM y la evolución longitudinal de estas características se presentan en el Anexo, Figuras~\ref{fig:banda_textura}, \ref{fig:glcm_textura} y \ref{fig:evolucion_textura}.
 
+\subsection{Mejoras del procesamiento y validación}
+
+\subsubsection{Ruido Rician y selección del filtro}
+
+Para justificar el suavizado aplicado durante la segmentación
+ventricular, se evaluó la influencia del ruido Rician sobre
+un fantoma tridimensional de geometría conocida. El ruido
+se simuló mediante:
+
+\begin{equation}
+    M=\sqrt{(A+n_1)^2+n_2^2}
+\end{equation}
+
+donde $A$ es la intensidad original y $n_1$ y $n_2$ son
+componentes gaussianas independientes de media nula.
+Se compararon filtros gaussianos de $0,3$, $0,6$ y $1$ mm,
+un filtro de mediana de $3\times3\times3$ vóxeles y la
+ausencia de filtrado, considerando cuatro niveles de ruido.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabular}{lccc}
+        \hline
+        Filtro & Dice & Error de borde & Error volumétrico \\
+               &      & (\%) & (\%) \\
+        \hline
+        Sin filtro   & 0,562 & 6,76  & +120,67 \\
+        Gauss 0,3 mm & 0,578 & 6,55  & +112,41 \\
+        Gauss 0,6 mm & \textbf{0,976} & \textbf{3,62} & \textbf{-4,28} \\
+        Gauss 1 mm   & 0,928 & 11,01 & -13,38 \\
+        Mediana      & 0,963 & 5,89  & -6,86 \\
+        \hline
+    \end{tabular}
+    \caption{Comparación de filtros para el mayor nivel
+    de ruido simulado ($\sigma_n=0,08$).}
+    \label{tab:filtros}
+\end{table}
+
+El filtro gaussiano de $0,6$ mm presentó el mejor
+compromiso entre reducción del ruido y conservación
+de los bordes, disminuyendo el error de clasificación
+en un 46,4\% respecto de la imagen sin filtrar.
+La comparación sobre las primeras visitas de los cuatro
+pacientes de OASIS mostró que un mayor suavizado
+produce una disminución sistemática del volumen
+ventricular estimado. En consecuencia, se conservó
+el filtro original de $0,6$ mm.
+
+La evaluación sobre OASIS cuantifica la similitud entre
+segmentaciones automáticas, sin disponer de una referencia
+manual para comparar los filtros.
+
+
+\subsubsection{Concordancia con OASIS}
+
+Se incorporó el análisis de Bland-Altman para complementar
+la comparación de las tasas de atrofia. Se calcularon
+las diferencias entre el nWBV propio y el publicado por
+OASIS, estimando el sesgo medio y los límites de
+concordancia mediante $\overline{d}\pm1,96s_d$.
+
+En las cinco visitas de OAS2\_0070 se obtuvo una
+correlación de Pearson de $r=0,873$, un sesgo de
+$+5,05$ puntos porcentuales y límites de concordancia
+de $[3,75;\,6,34]$ puntos porcentuales.
+Esto evidencia una sobreestimación sistemática del
+nWBV para el sujeto evaluado, a pesar de la elevada
+correlación entre ambos métodos. Estos resultados
+son preliminares y descriptivos.
+
+
+\subsubsection{Variabilidad entre visitas}
+
+Para contemplar la variabilidad introducida por el
+reposicionamiento y el registro entre sesiones, se
+estimó la dispersión de los residuos de la regresión
+lineal de los volúmenes longitudinales:
+
+\begin{equation}
+    s_e=\sqrt{\frac{\sum_{i=1}^{N}
+    (V_i-\widehat{V}_i)^2}{N-2}}
+\end{equation}
+
+En OAS2\_0070 se obtuvo una dispersión residual
+de 17,78 ml para el tejido cerebral y 0,97 ml para
+los ventrículos. La relación entre el cambio
+longitudinal ajustado y dicha dispersión fue de
+0,25 y 9,19, respectivamente, lo que sugiere una
+mayor capacidad para distinguir la expansión
+ventricular de la variabilidad longitudinal.
+
+Esta estimación requiere al menos tres visitas y
+puede incluir variaciones biológicas no lineales,
+además del error de medición.
+
+
+\subsubsection{Repetibilidad de las características}
+
+Se amplió el ensayo test-retest a las 18 características
+texturales, comparando dos adquisiciones independientes
+de una misma sesión en las primeras dos visitas de
+los cuatro pacientes ($n=8$).
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabular}{lcc}
+        \hline
+        Característica & Error relativo mediano (\%) \\
+        \hline
+        Volumen cerebral     & 0,55 \\
+        Volumen ventricular  & 0,37 \\
+        GLCM 2D              & 0,91--2,46 \\
+        GLCM 3D              & 0,45--2,79 \\
+        Wavelets             & 1,92--3,45 \\
+        \hline
+    \end{tabular}
+    \caption{Variabilidad entre adquisiciones de una misma
+    sesión. Para cada familia textural se presenta el rango
+    de las medianas de error relativo de sus características.}
+    \label{tab:repetibilidad_ampliada}
+\end{table}
+
+El análisis GLCM 3D presentó una menor variabilidad
+en cinco de las siete características comparables
+con GLCM 2D, aunque también se modificó la región
+de interés. Las energías relativas de wavelets
+resultaron más reproducibles que las absolutas.
+
+Los resultados respaldan la repetibilidad de las nuevas
+características utilizadas por el clasificador, aunque
+no garantizan su capacidad discriminativa y se encuentran
+limitados por el reducido tamaño de la muestra.
+
 \section{Conclusiones}
 
 \subsection{Discusión}
