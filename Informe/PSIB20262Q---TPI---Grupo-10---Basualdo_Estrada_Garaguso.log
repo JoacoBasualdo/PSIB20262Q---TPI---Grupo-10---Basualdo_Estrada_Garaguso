@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.9.8)  7 DEC 2026 13:53
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.9.8)  7 DEC 2026 15:12
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -503,30 +503,30 @@ Package babel Info: 'spanish' activates 'spanish' shorthands.
 )
 \openout1 = `PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 80.
-LaTeX Font Info:    ... okay on input line 80.
-LaTeX Info: Redefining \. on input line 80.
-LaTeX Info: Redefining \% on input line 80.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 86.
+LaTeX Font Info:    ... okay on input line 86.
+LaTeX Info: Redefining \. on input line 86.
+LaTeX Info: Redefining \% on input line 86.
  (c:/texlive/2026/texmf-dist/tex/latex/translations/translations-basic-dictionary-spanish.trsl
 File: translations-basic-dictionary-spanish.trsl (spanish translation file `translations-basic-dictionary')
 )
-Package translations Info: loading dictionary `translations-basic-dictionary' for `spanish'. on input line 80.
+Package translations Info: loading dictionary `translations-basic-dictionary' for `spanish'. on input line 86.
  (c:/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
 [Loading MPS to PDF converter (version 2006.09.02).]
 \scratchcounter=\count350
@@ -549,17 +549,17 @@ File: epstopdf-sys.cfg 2010/07/13 v1.3 Configuration of (r)epstopdf for TeX Live
 Package caption Info: Begin \AtBeginDocument code.
 Package caption Info: hyperref package is loaded.
 Package caption Info: End \AtBeginDocument code.
-Package hyperref Info: Link coloring OFF on input line 80.
+Package hyperref Info: Link coloring OFF on input line 86.
  (./PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.out) (./PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.out)
 \@outlinefile=\write3
 \openout3 = `PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.out'.
 
 Package babel Info: Main language set to 'spanish'.
-LaTeX Font Info:    Trying to load font information for U+msa on input line 126.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 132.
  (c:/texlive/2026/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 126.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 132.
  (c:/texlive/2026/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 ) [1{c:/texlive/2026/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{c:/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-t1.enc}
@@ -567,58 +567,78 @@ File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 ] (./PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.toc
 LaTeX Info: Redefining \. on input line 1.
 LaTeX Info: Redefining \% on input line 1.
- [2])
+)
 \tf@toc=\write4
 \openout4 = `PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.toc'.
 
- [3] [4] [5] [6] [7{c:/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc}] [8] [9] [10] [11] [12] [13] [14] [15]
-Underfull \hbox (badness 10000) in paragraph at lines 365--366
-[]|\T1/cmr/m/n/10 MRBrainS18
+ [2] [3] [4] [5] [6{c:/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc}] [7] [8] [9]
+Underfull \hbox (badness 10000) in paragraph at lines 272--272
+[]|\T1/cmr/m/n/10 Concordancia con
  []
 
-[16]
-Overfull \hbox (30.90321pt too wide) in paragraph at lines 397--407
- [][] 
+
+Underfull \hbox (badness 10000) in paragraph at lines 273--273
+[]|\T1/cmr/m/n/10 Bland-Altman nWBV
  []
 
-[17] [18] [19] [20]
-<Imagenes/banda_textura.png, id=335, 477.785pt x 170.13562pt>
+
+Underfull \hbox (badness 10000) in paragraph at lines 274--274
+[]|\T1/cmr/m/n/10 Entre vi-si-tas
+ []
+
+
+Underfull \hbox (badness 3590) in paragraph at lines 275--276
+[]|\T1/cmr/m/n/10 sin fil-tro 0,56 / +121$ $%; gauss
+ []
+
+[10]
+Overfull \hbox (15.70526pt too wide) in paragraph at lines 304--305
+[]\T1/cmr/m/n/10.95 El pa-cien-te sano pre-sen-tó la me-nor atro-fia y la me-nor ex-pan-sión ven-tri-cu-lar, y OAS2_0048,
+ []
+
+<../Resultados/Clasificacion/curvas_roc.png, id=205, 469.755pt x 433.62pt>
+File: ../Resultados/Clasificacion/curvas_roc.png Graphic file (type png)
+<use ../Resultados/Clasificacion/curvas_roc.png>
+Package pdftex.def Info: ../Resultados/Clasificacion/curvas_roc.png  used on input line 332.
+(pdftex.def)             Requested size: 192.0548pt x 177.28249pt.
+[11] [12 <../Resultados/Clasificacion/curvas_roc.png>] [13]
+<Imagenes/banda_textura.png, id=233, 477.785pt x 170.13562pt>
 File: Imagenes/banda_textura.png Graphic file (type png)
 <use Imagenes/banda_textura.png>
-Package pdftex.def Info: Imagenes/banda_textura.png  used on input line 450.
+Package pdftex.def Info: Imagenes/banda_textura.png  used on input line 365.
 (pdftex.def)             Requested size: 362.77524pt x 129.1798pt.
-<Imagenes/glcm_textura.png, id=338, 286.57062pt x 260.47313pt>
+<Imagenes/glcm_textura.png, id=235, 286.57062pt x 260.47313pt>
 File: Imagenes/glcm_textura.png Graphic file (type png)
 <use Imagenes/glcm_textura.png>
-Package pdftex.def Info: Imagenes/glcm_textura.png  used on input line 459.
+Package pdftex.def Info: Imagenes/glcm_textura.png  used on input line 374.
 (pdftex.def)             Requested size: 256.0774pt x 232.7623pt.
-<../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png, id=339, 642.35277pt x 353.27277pt>
+<../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png, id=236, 642.35277pt x 353.27277pt>
 File: ../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png Graphic file (type png)
 <use ../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png>
-Package pdftex.def Info: ../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png  used on input line 466.
+Package pdftex.def Info: ../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png  used on input line 381.
 (pdftex.def)             Requested size: 362.77524pt x 199.51323pt.
- [21
+ [14
 
  <./Imagenes/banda_textura.png> <./Imagenes/glcm_textura.png>]
-<../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png, id=346, 604.09218pt x 924.20576pt>
+<../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png, id=245, 604.09218pt x 924.20576pt>
 File: ../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png Graphic file (type png)
 <use ../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png>
-Package pdftex.def Info: ../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png  used on input line 475.
+Package pdftex.def Info: ../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png  used on input line 390.
 (pdftex.def)             Requested size: 234.73653pt x 359.12729pt.
- [22 <../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png>]
-<Imagenes/TejidoCerebral.png, id=352, 551.56062pt x 199.24437pt>
+ [15 <../Resultados/Interfaz/OAS2_0048/Graficos/textura_OAS2_0048.png>]
+<Imagenes/TejidoCerebral.png, id=252, 551.56062pt x 199.24437pt>
 File: Imagenes/TejidoCerebral.png Graphic file (type png)
 <use Imagenes/TejidoCerebral.png>
-Package pdftex.def Info: Imagenes/TejidoCerebral.png  used on input line 483.
+Package pdftex.def Info: Imagenes/TejidoCerebral.png  used on input line 398.
 (pdftex.def)             Requested size: 234.73653pt x 84.79478pt.
-<Imagenes/Concordancia.png, id=353, 375.4025pt x 283.0575pt>
+<Imagenes/Concordancia.png, id=253, 375.4025pt x 283.0575pt>
 File: Imagenes/Concordancia.png Graphic file (type png)
 <use Imagenes/Concordancia.png>
-Package pdftex.def Info: Imagenes/Concordancia.png  used on input line 491.
+Package pdftex.def Info: Imagenes/Concordancia.png  used on input line 406.
 (pdftex.def)             Requested size: 234.73653pt x 176.99687pt.
- [23 <../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png> <./Imagenes/TejidoCerebral.png>] [24 <./Imagenes/Concordancia.png>] [25
+ [16 <../Resultados/Graficos/ComparacionAnatomica/comparacion_ventricular_OAS2_0127.png> <./Imagenes/TejidoCerebral.png>] [17 <./Imagenes/Concordancia.png>] [18
 
-] [26] (./PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.aux
+] [19] (./PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.aux
 LaTeX Info: Redefining \. on input line 12.
 LaTeX Info: Redefining \% on input line 12.
 )
@@ -627,21 +647,21 @@ LaTeX2e <2026-06-01>
 L3 programming layer <2026-08-10>
  ***********
 Package rerunfilecheck Info: File `PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.out' has not changed.
-(rerunfilecheck)             Checksum: 3C655602D755DCA6736100E564E88E99;7163.
+(rerunfilecheck)             Checksum: AE126BAF104422169A4D93EC2D1647D5;3580.
  ) 
 Here is how much of TeX's memory you used:
- 19483 strings out of 467099
- 378952 string characters out of 5412503
- 778152 words of memory out of 5000000
- 48496 multiletter control sequences out of 15000+600000
- 651154 words of font info for 94 fonts, out of 8000000 for 9000
+ 19477 strings out of 467099
+ 379029 string characters out of 5412503
+ 782169 words of memory out of 5000000
+ 48504 multiletter control sequences out of 15000+600000
+ 654690 words of font info for 103 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 74i,13n,80p,1484b,1382s stack positions out of 10000i,1000n,20000p,200000b,200000s
-<c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbi1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx0900.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1000.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1440.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx2074.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1440.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1728.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm0800.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm0900.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1000.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfti1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sftt1095.pfb>
-Output written on PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.pdf (26 pages, 2350898 bytes).
+ 74i,13n,80p,1509b,1176s stack positions out of 10000i,1000n,20000p,200000b,200000s
+<c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbi1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx0900.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1000.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx1440.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfbx2074.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1440.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfcc1728.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm0800.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm0900.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1000.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfrm1200.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfti0900.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfti1000.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sfti1095.pfb><c:/texlive/2026/texmf-dist/fonts/type1/public/cm-super/sftt1095.pfb>
+Output written on PSIB20262Q---TPI---Grupo-10---Basualdo_Estrada_Garaguso.pdf (19 pages, 2426135 bytes).
 PDF statistics:
- 515 PDF objects out of 1000 (max. 8388607)
- 415 compressed objects within 5 object streams
- 88 named destinations out of 1000 (max. 500000)
- 335 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 423 PDF objects out of 1000 (max. 8388607)
+ 323 compressed objects within 4 object streams
+ 66 named destinations out of 1000 (max. 500000)
+ 228 words of extra memory for PDF output out of 10000 (max. 10000000)
 

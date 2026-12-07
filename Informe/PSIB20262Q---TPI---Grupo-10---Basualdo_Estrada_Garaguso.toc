@@ -1,39 +1,25 @@
 \babel@toc {spanish}{}\relax 
-\contentsline {section}{\numberline {1}Abstract}{4}{section.1}%
-\contentsline {section}{\numberline {2}Introducción}{4}{section.2}%
-\contentsline {subsection}{\numberline {2.1}Marco Teórico}{4}{subsection.2.1}%
-\contentsline {subsubsection}{\numberline {2.1.1}Enfermedad de Alzheimer}{4}{subsubsection.2.1.1}%
-\contentsline {subsubsection}{\numberline {2.1.2}Resonancia Magnética (MRI) y Secuencias T1}{4}{subsubsection.2.1.2}%
-\contentsline {subsubsection}{\numberline {2.1.3}Inhomogeneidad de campo (\textit {bias field})}{5}{subsubsection.2.1.3}%
-\contentsline {subsubsection}{\numberline {2.1.4}Efecto de volumen parcial}{5}{subsubsection.2.1.4}%
-\contentsline {subsection}{\numberline {2.2}Estado del Arte}{5}{subsection.2.2}%
-\contentsline {subsubsection}{\numberline {2.2.1}Métodos establecidos para medir la atrofia cerebral}{6}{subsubsection.2.2.1}%
-\contentsline {subsubsection}{\numberline {2.2.2}Segmentación y expansión ventricular}{6}{subsubsection.2.2.2}%
-\contentsline {subsection}{\numberline {2.3}Objetivos}{6}{subsection.2.3}%
-\contentsline {section}{\numberline {3}Materiales y Métodos}{7}{section.3}%
-\contentsline {subsection}{\numberline {3.1}Datos}{7}{subsection.3.1}%
-\contentsline {subsection}{\numberline {3.2}Procesamiento de la cohorte y compresión sin pérdidas}{8}{subsection.3.2}%
-\contentsline {subsection}{\numberline {3.3}Acondicionamiento de las imágenes}{8}{subsection.3.3}%
-\contentsline {subsection}{\numberline {3.4}Extracción del cerebro}{9}{subsection.3.4}%
-\contentsline {subsection}{\numberline {3.5}Comparación entre visitas}{10}{subsection.3.5}%
-\contentsline {subsection}{\numberline {3.6}Segmentación de los ventrículos laterales}{10}{subsection.3.6}%
-\contentsline {subsection}{\numberline {3.7}Volumen del hipocampo}{11}{subsection.3.7}%
-\contentsline {subsection}{\numberline {3.8}Análisis de textura periventricular}{11}{subsection.3.8}%
-\contentsline {subsection}{\numberline {3.9}Textura tridimensional con control de volumen parcial}{12}{subsection.3.9}%
-\contentsline {subsection}{\numberline {3.10}Textura mediante transformada wavelet}{12}{subsection.3.10}%
-\contentsline {subsection}{\numberline {3.11}Medidas}{13}{subsection.3.11}%
-\contentsline {subsection}{\numberline {3.12}Análisis longitudinal y clínico}{13}{subsection.3.12}%
-\contentsline {subsection}{\numberline {3.13}Validación}{14}{subsection.3.13}%
-\contentsline {subsection}{\numberline {3.14}Sensibilidad al umbral de tejido}{15}{subsection.3.14}%
-\contentsline {subsection}{\numberline {3.15}Implementación}{15}{subsection.3.15}%
-\contentsline {section}{\numberline {4}Resultados}{16}{section.4}%
-\contentsline {subsection}{\numberline {4.1}Validación del método}{16}{subsection.4.1}%
-\contentsline {subsection}{\numberline {4.2}Nuevas características y sensibilidad al umbral}{17}{subsection.4.2}%
-\contentsline {subsection}{\numberline {4.3}Evolución por paciente}{17}{subsection.4.3}%
-\contentsline {section}{\numberline {5}Conclusiones}{18}{section.5}%
-\contentsline {subsection}{\numberline {5.1}Discusión}{18}{subsection.5.1}%
-\contentsline {subsection}{\numberline {5.2}Limitaciones}{19}{subsection.5.2}%
-\contentsline {section}{\numberline {A}Análisis de textura periventricular}{21}{appendix.A}%
-\contentsline {section}{\numberline {B}Segmentación y extracción de cerebro}{23}{appendix.B}%
-\contentsline {section}{\numberline {C}Validación}{24}{appendix.C}%
-\contentsline {section}{Bibliografía}{25}{section*.11}%
+\contentsline {section}{Abstract}{4}{section*.3}%
+\contentsline {section}{\numberline {1}Introducción}{4}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Marco teórico}{4}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Estado del arte}{5}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Objetivos}{5}{subsection.1.3}%
+\contentsline {section}{\numberline {2}Materiales y métodos}{6}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Datos}{6}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Acondicionamiento de las imágenes}{6}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Extracción del cerebro y seguimiento entre visitas}{7}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Ventrículos laterales e hipocampo}{7}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Textura periventricular}{8}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}Clasificador}{9}{subsection.2.6}%
+\contentsline {subsection}{\numberline {2.7}Validación}{9}{subsection.2.7}%
+\contentsline {section}{\numberline {3}Resultados}{10}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Validación del método}{10}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Seguimiento longitudinal}{11}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Clasificación}{11}{subsection.3.3}%
+\contentsline {section}{\numberline {4}Conclusiones}{12}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Discusión}{12}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Limitaciones}{13}{subsection.4.2}%
+\contentsline {section}{\numberline {A}Análisis de textura periventricular}{14}{appendix.A}%
+\contentsline {section}{\numberline {B}Segmentación y extracción de cerebro}{16}{appendix.B}%
+\contentsline {section}{\numberline {C}Validación}{17}{appendix.C}%
+\contentsline {section}{Bibliografía}{18}{section*.15}%
