@@ -1,0 +1,2 @@
+paciente,grupo,cantidad_visitas,anios_seguimiento,volumen_inicial_ml,volumen_final_ml,cambio_total_ml,cambio_total_pct,tasa_promedio_ml_anio,nwbv_oasis_inicial,nwbv_oasis_final,cdr_inicial,cdr_final,mmse_inicial,mmse_final
+OAS2_0001,Nondemented,1,0.0,1387.1,1387.1,0.0,0.0,,0.6961,0.6961,0.0,0.0,27.0,27.0

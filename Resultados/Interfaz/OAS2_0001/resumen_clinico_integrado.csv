@@ -1,0 +1,2 @@
+paciente,grupo,visitas,anios_seguimiento,cambio_cerebral_ml,cambio_cerebral_pct,cambio_ventricular_ml,cambio_ventricular_pct,cdr_inicial,cdr_final,cambio_cdr,mmse_inicial,mmse_final,cambio_mmse_puntos,fraccion_ventricular_inicial_pct,fraccion_ventricular_final_pct,patron_morfologico,ventriculos_sin_validar
+OAS2_0001,Nondemented,1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,27.0,27.0,0.0,3.532,3.532,Sin patrón de atrofia global y expansión ventricular,True

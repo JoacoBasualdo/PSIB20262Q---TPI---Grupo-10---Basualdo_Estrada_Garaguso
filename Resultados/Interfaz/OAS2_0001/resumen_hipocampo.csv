@@ -1,0 +1,2 @@
+paciente,grupo,visitas,anios_seguimiento,volumen_inicial,volumen_final,tasa_volumen_pct_anio,fraccion_inicial,fraccion_final,tasa_fraccion_pct_anio,ocupacion_inicial,ocupacion_final,tasa_ocupacion_pct_anio
+OAS2_0001,Nondemented,1,0.0,7.5,7.5,,0.3697,0.3697,,0.7078,0.7078,

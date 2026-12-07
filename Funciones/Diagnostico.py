@@ -36,7 +36,8 @@ try:
 except ImportError:
     import clasificador  # noqa: E402
 
-MODELO_PRINCIPAL = "Random forest"
+# Modelo que define la clasificación del paciente: el de mejor desempeño en la prueba.
+MODELO_PRINCIPAL = "MLP"
 CANTIDAD_EN_FIGURA = 10   # variables más importantes que se muestran en la figura
 
 ORIGENES = {
@@ -84,7 +85,7 @@ def _importancia(paquete, carpeta, columnas):
     if os.path.exists(ruta):
         tabla = pd.read_csv(ruta, index_col=0)
         return tabla["permutacion_vc"].reindex(columnas)
-    modelo = paquete["modelos"][MODELO_PRINCIPAL]["modelo"]
+    modelo = paquete["modelos"]["Random forest"]["modelo"]   # el MLP no estima importancias
     return pd.Series(modelo.named_steps["modelo"].feature_importances_, index=columnas)
 
 
@@ -183,7 +184,7 @@ def imprimir_diagnostico(r):
     print()
     print("Herramienta de apoyo: no reemplaza el diagnóstico clínico.")
     print()
-    print("Características del paciente (ordenadas por importancia en el modelo):")
+    print("Características del paciente (ordenadas por importancia según el random forest, el único modelo que la estima):")
     print("  percentil_en_sin_demencia = qué % de los sujetos sin demencia de la cohorte tiene un valor más bajo")
     tabla = r["caracteristicas"].copy()
     columnas = [c for c in ["variable", "familia", "valor", "mediana_sin_demencia", "mediana_con_demencia",
