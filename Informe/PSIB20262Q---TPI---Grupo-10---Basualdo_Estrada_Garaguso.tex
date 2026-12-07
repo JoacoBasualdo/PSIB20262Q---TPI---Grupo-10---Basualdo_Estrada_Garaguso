@@ -1,4 +1,4 @@
-\documentclass[10pt]{article}
+\documentclass[11pt]{article}
 
 % =============================================================================
 % DATOS GENERALES DEL TRABAJO
@@ -48,11 +48,12 @@
 \usepackage{multicol}
 \usepackage{xcolor}
 
+% Interlineado 1,15 (exigido por la cátedra)
+\usepackage{setspace}
+\setstretch{1.15}
+
 % Enlaces y referencias
 \usepackage[hidelinks]{hyperref}
-
-\usepackage{graphicx}
-\usepackage{subcaption}
 
 % Espacio vertical entre párrafos
 \setlength{\parskip}{0.2cm} 
@@ -65,6 +66,9 @@
 % CONFIGURACIÓN GENERAL
 % =============================================================================
 \newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+
+% Marca en rojo los valores que faltan completar (borrar cuando no quede ninguno)
+\newcommand{\completar}[1]{\textcolor{red}{\textbf{[#1]}}}
 
 \pagestyle{fancy}
 \fancyhf{}
@@ -145,9 +149,10 @@ Firma y Fecha & \\ \hline
 
 % =============================================================================
 % INFORME
-% El cuerpo principal debe ocupar entre 2 y 4 carillas, sin contar carátula,
-% índice, anexo ni bibliografía.
+% El cuerpo principal debe ocupar como máximo 10 carillas (11 pt, interlineado 1,15),
+% sin contar carátula, índice, anexo (máx. 3 carillas) ni bibliografía.
 % =============================================================================
+\section{Abstract}
 
 \section{Introducción}
 
@@ -162,9 +167,16 @@ La magnitud de estos cambios anatómicos se relaciona con el deterioro cognitivo
 
 \subsubsection{Resonancia Magnética (MRI) y Secuencias T1}
 
-La resonancia magnética es una técnica de diagnóstico por imágenes no invasiva que utiliza campos magnéticos y pulsos de radiofrecuencia para obtener señales de los protones presentes en los tejidos. Estas señales son captadas y procesadas para reconstruir imágenes anatómicas de alta resolución.
+La resonancia magnética es una técnica de diagnóstico por imágenes no invasiva que utiliza campos magnéticos para obtener señales de los protones presentes en los tejidos. Estas señales son captadas y procesadas para reconstruir imágenes anatómicas de alta resolución.
 
 La ponderación T1 aprovecha las diferencias en los tiempos de relajación longitudinal de los tejidos, permitiendo distinguir sus estructuras. En estas imágenes, el líquido cefalorraquídeo (LCR) presenta una señal hipointensa (oscura), la sustancia blanca se observa hiperintensa (clara) y la sustancia gris presenta una intensidad intermedia.
+
+\subsubsection{Inhomogeneidad de campo (\textit{bias field})}
+
+En una imagen ideal, un mismo tejido tendría la misma intensidad en cualquier lugar de la cabeza. Este fenómeno se modela con un factor multiplicativo en función de la posición en la imagen. Su consecuencia es que la sustancia blanca puede verse tan oscura como la sustancia gris, de modo que un único umbral de intensidad clasifica mal el tejido. El efecto aumenta con la intensidad del campo magnético, por lo que es más marcado a 3~T que a 1,5~T. 
+
+\subsubsection{Efecto de volumen parcial}
+Cada vóxel representa un volumen finito de tejido y su intensidad es aproximadamente el promedio de las intensidades de los tejidos que contiene. En el límite entre dos tejidos, un vóxel puede contener, por ejemplo, una parte de LCR y otra de tejido, y presentar una intensidad intermedia que no corresponde a ninguno de los dos. Este efecto de volumen parcial tiene tres consecuencias para este trabajo. En primer lugar, el volumen medido mediante un umbral depende de la posición exacta de ese umbral, ya que los vóxeles del borde quedan de un lado o del otro según pequeñas variaciones de intensidad. En segundo lugar, afecta proporcionalmente más a las estructuras pequeñas o delgadas cuya superficie es grande en relación con su volumen. Por último, en el análisis de textura, los vóxeles mezcla del borde aumentan artificialmente la heterogeneidad medida.
 
 \subsection{Estado del Arte}
 
@@ -172,16 +184,43 @@ El conjunto de datos OASIS-2 fue publicado por Marcus et al. (2010), de la Unive
 
 El procesamiento original incluyó el registro espacial de las imágenes con un atlas para estimar el volumen intracraneal total (eTIV) y la segmentación del tejido cerebral mediante modelos estadísticos. A partir de estas mediciones se obtuvo el volumen cerebral normalizado (nWBV), utilizado para cuantificar la atrofia y comparar su evolución longitudinal. Estas métricas constituyen la referencia para evaluar el método desarrollado en este trabajo.
 
+\subsubsection{Métodos establecidos para medir la atrofia cerebral}
+
+Existen dos enfoques para cuantificar la atrofia. El primero segmenta cada imagen por separado y compara los volúmenes obtenidos. Mediante el registro a un atlas probabilístico y modelos de intensidad, segmenta automáticamente las estructuras subcorticales, entre ellas los ventrículos laterales y el hipocampo, y reconstruye la superficie de la corteza. Es el método de referencia en gran parte de los estudios de envejecimiento y demencia, pero requiere varias horas de cálculo por imagen.
+
+El segundo enfoque mide directamente el cambio entre dos imágenes del mismo sujeto previamente registradas. El \textit{boundary shift integral} (BSI; Freeborough y Fox, 1997) registra las dos visitas y cuantifica el desplazamiento de los bordes del cerebro a partir de la diferencia de intensidades en la región de borde. SIENA, de la biblioteca FSL (Smith et al., 2002), extrae el cerebro de ambas imágenes, las registra utilizando el cráneo como referencia de escala y estima el desplazamiento perpendicular de los bordes para obtener el porcentaje de cambio del volumen cerebral, con un error del orden de pocas décimas.
+
+\subsubsection{Segmentación y expansión ventricular}
+
+El volumen ventricular es uno de los marcadores de progresión de la enfermedad de Alzheimer más sensibles: su expansión puede medirse con mayor potencia estadística que la atrofia global, ya que el contraste entre el LCR y el tejido es alto (Nestor et al., 2008). Además de FreeSurfer, se desarrollaron métodos específicos. ALVIN (Kempton et al., 2011) segmenta los ventrículos laterales combinando una región de búsqueda definida en el espacio MNI con un umbral de intensidad sobre la segmentación de LCR, y fue validado contra segmentaciones manuales mediante el coeficiente Dice. VIENA (Vrenken et al., 2014), una extensión de SIENA, aplica el análisis de desplazamiento de bordes a la superficie ventricular para medir su expansión longitudinal. El método propio sigue una estrategia similar a la de ALVIN (atlas para delimitar la región y umbral de intensidad para definir el borde), por lo que estos trabajos constituyen la referencia contra la cual comparar sus resultados.
+
 \subsection{Objetivos}
 
-El objetivo de este proyecto es desarrollar un algoritmo computacional que permita cuantificar la progresión de la atrofia cerebral asociada al Alzheimer mediante resonancias magnéticas T1. Para ello, se analiza la evolución longitudinal del volumen cerebral, la expansión de los ventrículos laterales y las características de textura del tejido periventricular, relacionando estos indicadores con la información clínica de cada paciente.
+El objetivo de este proyecto es desarrollar un algoritmo computacional que permita cuantificar la progresión de la atrofia cerebral asociada al Alzheimer mediante resonancias magnéticas T1 y que devuelva un resultado diagnóstico en base a resonancias magméticas de un paciente nuevo gracias a algoritmos de Machine Learning.
+% Ajustar los valores si el grupo decide otros criterios
+Para ordenar el trabajo y poder evaluar su cumplimiento, se definieron los siguientes objetivos específicos:
+\begin{enumerate}
+    \item \textbf{Exactitud de la segmentación ventricular}: obtener un coeficiente Dice medio de al menos 0,80 frente a las segmentaciones manuales de MRBrainS18 y una correlación de volúmenes $r \geq 0{,}90$.
+    \item \textbf{Repetibilidad}: que la diferencia entre dos adquisiciones de una misma sesión (test-retest) sea menor al 1\% del volumen, tanto para el tejido cerebral como para los ventrículos.
+    \item \textbf{Detectabilidad del cambio}: que el cambio ventricular medido a lo largo del seguimiento supere al menos tres veces el error de test-retest.
+    \item \textbf{Concordancia con OASIS}: que la tasa de atrofia propia tenga el mismo signo que la calculada a partir del nWBV publicado y que el cociente entre ambas se encuentre entre 0,5 y 2.
+    \item \textbf{Clasificación}: que el clasificador basado en las características de la imagen supere, en el conjunto de prueba, el área bajo la curva ROC del modelo de referencia que utiliza solo la edad.
+\end{enumerate}
 
 \section{Materiales y Métodos}
 \subsection{Datos}
  
-Se utilizó el conjunto de datos longitudinal OASIS-2 (Marcus et al., 2010), descripto en la sección de Estado del Arte. En cada visita se adquirieron entre tres y cuatro resonancias T1 consecutivas, con un tamaño de vóxel de $1 \times 1 \times 1{,}25$~mm, almacenadas en formato Analyze (archivos \texttt{.img} y \texttt{.hdr}). Los datos clínicos (grupo, edad, CDR, MMSE, eTIV y nWBV de cada visita) se obtuvieron de la planilla publicada junto con el dataset.
+Se utilizó el conjunto de datos longitudinal OASIS-2 (Marcus et al., 2010), descripto en la sección de Estado del Arte. En cada visita se adquirieron entre tres y cuatro resonancias T1 consecutivas en un resonador Siemens Vision de 1,5~T, con una secuencia MP-RAGE (\textit{Magnetization-Prepared Rapid Gradient Echo}) con los siguientes parámetros: tiempo de repetición TR = 9,7~ms, tiempo de eco TE = 4,0~ms, tiempo de inversión TI = 20~ms, tiempo de retardo TD = 200~ms y ángulo de inclinación de 10°, con 128 cortes sagitales contiguos de 1,25~mm y una matriz de $256 \times 256$ (resolución en el plano de $1 \times 1$~mm) (Marcus et al., 2007). La MP-RAGE aplica un pulso de inversión previo a la lectura, lo que acentúa las diferencias de T1 y produce un buen contraste entre la sustancia gris, la sustancia blanca y el LCR. Las imágenes están almacenadas en formato Analyze (archivos \texttt{.img} y \texttt{.hdr}). Los datos clínicos (grupo, edad, CDR, MMSE, eTIV y nWBV de cada visita) se obtuvieron de la planilla publicada junto con el dataset.
+
+Para validar la segmentación ventricular se utilizó el conjunto de entrenamiento de MRBrainS18 (Kuijf et al., 2024), adquirido en un resonador Philips de 3~T, del que se empleó la imagen T1 tridimensional de 1~mm isotrópico. La diferencia de campo magnético afecta a la validación: a 3~T la relación señal-ruido es mayor, por lo que las imágenes presentan menos ruido; los tiempos de relajación T1 se alargan, lo que modifica el contraste entre tejidos; y la inhomogeneidad del campo de radiofrecuencia es más marcada, lo que aumenta el \textit{bias field}. Por ello, el desempeño obtenido en MRBrainS18 no es directamente trasladable a OASIS, aunque el método aplica en ambos casos la misma corrección N4 y la misma normalización de intensidad. Como se discute en las limitaciones, la menor cantidad de ruido de estas imágenes también influyó en la ubicación inicial del atlas.
  
 Se seleccionaron cuatro pacientes con distintas evoluciones clínicas: un sujeto sano (\textbf{OAS2\_0070}, cinco visitas entre los 80 y 86 años, CDR 0 en todas), dos con demencia (\textbf{OAS2\_0048}, cinco visitas entre los 66 y 69 años con CDR 1 sostenido; y \textbf{OAS2\_0087}, dos visitas a los 96 y 98 años con progresión de CDR 1 a 2) y uno \textit{converted} (\textbf{OAS2\_0127}, cinco visitas entre los 79 y 86 años, que pasó de CDR 0 a 0,5 desde la segunda visita).
+
+\subsection{Procesamiento de la cohorte y compresión sin pérdidas}
+
+Para entrenar el clasificador se procesó la primera visita de los 150 sujetos de OASIS-2 con el mismo código utilizado en el análisis longitudinal, omitiendo la generación de figuras. La lista de sujetos se dividió en tres partes de 50, procesadas en paralelo en tres computadoras. 
+
+Las adquisiciones necesarias se extrajeron de los archivos del dataset y se almacenaron en formato NIfTI comprimido con gzip (\texttt{.nii.gz}), una compresión sin pérdidas.  La compresión reduce el espacio en disco, pero no el tiempo de procesamiento, ya que las imágenes deben descomprimirse al leerlas.
 
 \subsection{Acondicionamiento de las imágenes}
  
@@ -223,9 +262,33 @@ Los ventrículos laterales se segmentaron combinando un atlas anatómico con el 
  
 Cada segmentación recibe un estado de control: se marca para revisión si el atlas no se superpone con la imagen, si no se encuentran regiones candidatas, si la región cubre menos del 12\% de la etiqueta del atlas o si el volumen total queda fuera del rango de 2 a 120~ml. Cuando no se detecta ningún problema, el estado indica únicamente que la máscara debe inspeccionarse visualmente en el reporte (\texttt{REVISAR\_MASCARA}).
 
+\subsection{Volumen del hipocampo}
+
+El hipocampo es una de las primeras estructuras afectadas por la enfermedad de Alzheimer. Como en T1 su límite con la amígdala y con el asta temporal del ventrículo es poco definido, no se segmentó mediante un umbral, sino con el atlas subcortical probabilístico Harvard-Oxford, que asigna a cada vóxel del espacio MNI152 la probabilidad $p \in [0,1]$ de pertenecer al hipocampo izquierdo o derecho. Los mapas de probabilidad se llevaron al espacio de cada visita con las mismas transformaciones utilizadas para los ventrículos, empleando interpolación lineal para conservar los valores intermedios. El volumen hipocampal se calculó ponderando el tejido cerebral $T$ (1 si el vóxel supera el umbral de tejido, 0 si no) por la probabilidad del atlas:
+\begin{equation}
+V_{\text{hip}} = \sum_{i} p_i \, T_i \, \Delta V ,
+\end{equation}
+donde $\Delta V$ es el volumen del vóxel. De este modo, si el hipocampo se atrofia, aumenta el líquido cefalorraquídeo en la zona y disminuye el volumen medido. A partir de $V_{\text{hip}}$ se definieron dos medidas que no dependen del tamaño de la cabeza: la \textbf{fracción hipocampal}, cociente entre el volumen hipocampal y el de la zona intracraneal, y la \textbf{ocupación hipocampal}, $\sum_i p_i T_i / \sum_i p_i$, que indica qué proporción de la región esperada del hipocampo está ocupada por tejido. Como control visual, para cada visita se generó una figura con el mapa de probabilidad superpuesto a la imagen.
+
 \subsection{Análisis de textura periventricular}
 
 Para complementar las mediciones volumétricas, se analizó la textura del tejido que rodea los ventrículos laterales. A partir de la segmentación ventricular se delimitó una banda de 4~mm mediante una dilatación morfológica, excluyendo posteriormente el líquido cefalorraquídeo. Sobre las imágenes normalizadas se calcularon matrices de coocurrencia de niveles de gris (GLCM), utilizando 32 niveles de intensidad, una distancia de un vóxel y cuatro orientaciones ($0^\circ$, $45^\circ$, $90^\circ$ y $135^\circ$). Se obtuvieron cinco características: contraste, homogeneidad, energía, correlación y entropía, que permiten describir la distribución espacial y la variabilidad de las intensidades. Además, se calcularon la media y el desvío estándar de la región.
+
+\subsection{Textura tridimensional con control de volumen parcial}
+
+La textura del TPI se calculaba en cortes axiales, comparando cada vóxel solo con sus vecinos del mismo corte, y sobre una banda en contacto directo con los ventrículos. Se introdujeron dos modificaciones, manteniendo la versión anterior para poder comparar ambas.
+
+En primer lugar, la GLCM se construyó en tres dimensiones: cada vóxel se comparó con sus 26 vecinos, lo que equivale a 13 direcciones, ya que el par $(a,b)$ se cuenta igual que $(b,a)$. Así se aprovecha la información entre cortes y la medida deja de depender de qué cortes axiales intersectan la banda en cada visita.
+
+En segundo lugar, se controló el efecto de volumen parcial. Los vóxeles en el borde con el ventrículo contienen una mezcla de líquido cefalorraquídeo y tejido, por lo que presentan una intensidad intermedia que no corresponde a ninguno de los dos y aumenta artificialmente la heterogeneidad medida. Además, si el ventrículo crece entre visitas, cambia la forma de ese borde, y la textura podría variar por un efecto geométrico y no por un cambio del tejido. Por ello, la banda se definió entre 1 y 5~mm del ventrículo (en lugar de 0 a 4~mm) y se excluyeron los vóxeles a menos de 1~mm de otras regiones de líquido cefalorraquídeo de más de 100 vóxeles (astas temporales, tercer ventrículo y surcos). Las regiones oscuras más pequeñas no se excluyeron, ya que pueden corresponder a lesiones de la sustancia blanca, que forman parte de lo que se busca caracterizar.
+
+\subsection{Textura mediante transformada wavelet}
+
+La GLCM compara cada vóxel con su vecino inmediato, por lo que describe la textura a una única escala: dentro de una región alterada de varios milímetros los vecinos son similares y solo se registra su borde. Para obtener información complementaria a distintas escalas se aplicó la transformada wavelet discreta 3D de Haar (Mallat, 1989), en su versión estacionaria (sin submuestreo), de modo que los coeficientes quedan sobre la misma grilla que la imagen y pueden evaluarse exactamente dentro de la banda. En cada nivel $n$, la transformada separa una aproximación (la imagen suavizada) y siete subbandas de detalle (los cambios de intensidad en cada combinación de direcciones). Se utilizaron dos niveles: el nivel 1 responde a variaciones entre vóxeles a 1--2~mm y el nivel 2, a variaciones entre bloques de 2--4~mm.
+
+La transformada se aplicó sobre la banda 3D sin borde. Para que el líquido cefalorraquídeo adyacente no apareciera como detalle, los vóxeles externos a la banda se reemplazaron por la intensidad media de la banda. Para cada nivel se calcularon la energía de detalle, $E_n = \frac{1}{|B|}\sum_{i \in B} \sum_{k=1}^{7} d_{n,k}(i)^2$, donde $B$ es la banda y $d_{n,k}$ son los coeficientes de la subbanda $k$, y la energía relativa $E_n / (E_n + A_n)$, donde $A_n$ es la energía de la aproximación, que no depende del brillo general de la imagen.
+
+En un volumen sintético se verificó que ambos métodos son complementarios: al agregar regiones heterogéneas de 2--4~mm, el contraste de la GLCM aumentó un 9\%, mientras que la energía de detalle de nivel 2 se triplicó; al agregar en cambio una heterogeneidad fina, el contraste aumentó un 90\% y la energía de nivel 2 prácticamente no varió.
 
 \subsection{Medidas}
  
@@ -236,6 +299,9 @@ En cada visita se calculan las siguientes medidas:
     \item \textbf{Volumen ventricular} (ml): ventrículos laterales.
     \item \textbf{Fracción ventricular} (\%): volumen ventricular dividido por el volumen de la zona intracraneal. Como la zona es la misma en todas las visitas de un paciente, actúa como referencia fija y permite comparar pacientes con cabezas de distinto tamaño.
     \item \textbf{Características de textura}: contraste, homogeneidad, energía, correlación y entropía de la banda periventricular, junto con la media y el desvío estándar de sus intensidades.
+    \item \textbf{Volumen hipocampal} (ml, izquierdo, derecho y total), \textbf{fracción hipocampal} (\%) y \textbf{ocupación hipocampal}.
+    \item \textbf{Características de textura 3D}: las mismas siete características, calculadas con la GLCM 3D sobre la banda sin borde.
+    \item \textbf{Características wavelet}: energía de detalle y energía relativa de los niveles 1 y 2.
 \end{itemize}
 
 \subsection{Análisis longitudinal y clínico}
@@ -254,11 +320,15 @@ El método se evaluó de tres formas:
     \item \textbf{Segmentación manual externa (exactitud de los ventrículos)}: como OASIS no publica volúmenes ventriculares, se utilizó el conjunto de entrenamiento de MRBrainS18 (Kuijf et al., 2024; 7 sujetos mayores de 50 años con distintos grados de atrofia), en el que expertos segmentaron manualmente los ventrículos. La superposición se cuantificó con el coeficiente Dice, $D = 2|A \cap B| / (|A| + |B|)$, que vale 1 si ambas máscaras coinciden y 0 si no se superponen. La referencia manual incluye todos los ventrículos (laterales con sus astas temporales, tercero y cuarto), mientras que el método mide solo los ventrículos laterales.
 \end{itemize}
 
+\subsection{Sensibilidad al umbral de tejido}
+
+El umbral que separa el tejido del líquido cefalorraquídeo se calcula en cada visita con k-means, y es el punto medio entre los centros de las clases oscura y sustancia gris. Si varía entre visitas, el volumen cerebral puede cambiar sin que haya un cambio anatómico. Para cuantificar este efecto, en cada visita el tejido se midió también con el umbral de la primera visita, manteniendo el resto del procedimiento, y se compararon las tasas de atrofia obtenidas con ambos criterios, calculadas por regresión lineal. Para interpretar el origen de la variación del umbral se registraron además los centros de las clases de k-means. El centro de la sustancia blanca no interviene en el cálculo del umbral, por lo que se utilizó como testigo: si acompaña la variación del umbral, el cambio se debe a una variación global de la intensidad de la imagen, y el umbral propio de cada visita la compensa correctamente.
+
 \subsection{Implementación}
  
-El procesamiento se implementó en Python, utilizando NumPy y SciPy para el cálculo numérico y la morfología, SimpleITK para los registros y la corrección N4, nibabel para la lectura de las imágenes, nilearn para la obtención de los atlas MNI152 y Harvard-Oxford, scikit-image para el análisis de textura, pandas para los datos tabulares y Matplotlib para las figuras. El código se organizó en módulos según la etapa del procesamiento (lectura, acondicionamiento, extracción de características, interpretación, validación, visualización y reporte).
+El procesamiento se implementó en Python, utilizando NumPy y SciPy para el cálculo numérico y la morfología, SimpleITK para los registros y la corrección N4, nibabel para la lectura y la compresión de las imágenes, nilearn para la obtención de los atlas MNI152 y Harvard-Oxford, scikit-image para el análisis de textura, PyWavelets para la transformada wavelet, pandas para los datos tabulares y Matplotlib para las figuras. El código se organizó en módulos según la etapa del procesamiento (lectura, acondicionamiento, extracción de características, interpretación, validación, visualización y reporte).
 
-Además, se desarrolló una interfaz gráfica con PySide6 (\texttt{Interfaz/App.py}) que permite seleccionar un paciente, la cantidad de visitas y las validaciones a ejecutar, y muestra los resultados en una pestaña por etapa del procesamiento, con la opción de exportar el reporte en PDF.
+La interfaz gráfica desarrollada con PySide6 (\texttt{Interfaz/App.py}) permite seleccionar un paciente, la cantidad de visitas y las validaciones a ejecutar, y muestra los resultados en una pestaña por etapa del procesamiento, con la opción de exportar el reporte en PDF. Para el final se incorporaron dos pestañas. La pestaña \textbf{Diagnóstico}, que se muestra en primer lugar, presenta como herramienta de apoyo la probabilidad de demencia de cada visita procesada según los modelos entrenados, junto con el diagnóstico clínico real (CDR y MMSE) y los valores de todas las características del paciente, comparados con los sujetos con y sin demencia de la cohorte. Como todos los pacientes de OASIS forman parte de la cohorte, si el sujeto se utilizó en el entrenamiento, para su primera visita se muestra la probabilidad obtenida por validación cruzada, calculada con un modelo que no lo incluyó, para no presentar un resultado artificialmente favorable. La pestaña \textbf{Clasificación} muestra las métricas, curvas ROC, matrices de confusión, importancia de variables y el análisis de los sujetos \textit{converted}, a partir de los resultados guardados. Un botón permite volver a entrenar los modelos si se modifica la tabla de la cohorte.
 
 \section{Resultados}
 
@@ -305,6 +375,16 @@ Se identificó un caso atípico en OAS2\_0127, con una diferencia de 83~ml de te
  
 El volumen ventricular estimado fue, en promedio, un 19\% menor que la referencia manual. Esta diferencia se explica parcialmente porque MRBrainS18 incluye estructuras ventriculares adicionales que nuestro método no segmenta, lo que también afecta al coeficiente Dice. Sin embargo, la elevada correlación de volúmenes ($r=0{,}98$) indica una buena concordancia entre las mediciones de ambos métodos. En uno de los sujetos se detectó un registro incorrecto del atlas, identificado mediante el control de calidad.
  
+\subsection{Nuevas características y sensibilidad al umbral}
+
+En OAS2\_0070 (sano), el volumen hipocampal fue de 7,09~ml en la primera visita (3,33~ml izquierdo y 3,75~ml derecho), con una ocupación de 0,75, y disminuyó de forma sostenida a lo largo del seguimiento (6,89~ml en MR2 y \completar{valor} en MR5). La figura de control mostró el atlas ubicado sobre el lóbulo temporal medial en todas las visitas.
+
+En la textura 3D sin borde, el contraste fue aproximadamente la mitad del obtenido con la banda 2D original (por ejemplo, 4,16 frente a 7,44 en una visita de OAS2\_0070), mientras que la homogeneidad aumentó, lo que indica que una parte importante de la heterogeneidad medida previamente se debía al volumen parcial del borde ventricular.
+
+En OAS2\_0070, el umbral de tejido varió 0,01 entre visitas (coeficiente de variación del 2,1\%). Esta variación modificó el volumen de tejido hasta en 20,8~ml (1,6\%), un valor del orden de la atrofia esperada en varios años en un sujeto sano. La tasa de atrofia fue de $-0{,}05$\%/año con el umbral propio de cada visita y de $+0{,}18$\%/año con el umbral fijo de la primera visita. Un aumento del volumen cerebral no es fisiológicamente posible, lo que indica que el umbral fijo no es una referencia válida y que el k-means compensa, al menos en parte, variaciones de intensidad entre visitas (\completar{confirmar con el centro de la sustancia blanca: correlación umbral--blanca = valor}). En consecuencia, el volumen de tejido medido con un umbral global presenta una incertidumbre comparable a la atrofia anual de un sujeto sano, mientras que los cambios ventriculares e hipocampales son mayores en términos relativos y resultan más robustos.
+
+La extracción comprimida de las adquisiciones redujo su tamaño de 5,97 a 2,64~GB en la primera de las tres partes (191 adquisiciones), una tasa de compresión de 2,26:1 sin pérdida de información (\completar{tasa total de las tres partes}). El procesamiento de la cohorte demoró en promedio \completar{minutos} por sujeto.
+
 \subsection{Evolución por paciente}
  
 La Tabla~\ref{tab:pacientes} presenta la evolución de cada paciente. Las tasas se calcularon mediante regresión lineal sobre todas las visitas. La columna «Veces el error» compara el cambio ventricular total con el error del test-retest.
@@ -419,12 +499,21 @@ La Figura~\ref{fig:glcm_textura} presenta la matriz GLCM obtenida a partir de di
 
 \begin{itemize}
     \item Desikan, R. S., Ségonne, F., Fischl, B., Quinn, B. T., Dickerson, B. C., Blacker, D., Buckner, R. L., Dale, A. M., Maguire, R. P., Hyman, B. T., Albert, M. S., \& Killiany, R. J. (2006). An automated labeling system for subdividing the human cerebral cortex on MRI scans into gyral based regions of interest. NeuroImage, 31(3), 968--980.
+    \item Fischl, B. (2012). FreeSurfer. NeuroImage, 62(2), 774--781.
+    \item Fischl, B., Salat, D. H., Busa, E., Albert, M., Dieterich, M., Haselgrove, C., et al. (2002). Whole brain segmentation: Automated labeling of neuroanatomical structures in the human brain. Neuron, 33(3), 341--355.
     \item Fonov, V., Evans, A. C., Botteron, K., Almli, C. R., McKinstry, R. C., Collins, D. L., \& Brain Development Cooperative Group (2011). Unbiased average age-appropriate atlases for pediatric studies. NeuroImage, 54(1), 313--327.
     \item Fowler, K. D., Funt, J. M., Artyomov, M. N., Zeskind, B., Kolitz, S. E., \& Towfic, F. (2015). Leveraging existing data sets to generate new insights into Alzheimer's disease biology in specific patient subsets. Scientific Reports, 5, Artículo 14324. https://doi.org/10.1038/srep14324
     \item Frazier, J. A., Chiu, S., Breeze, J. L., Makris, N., Lange, N., Kennedy, D. N., et al. (2005). Structural brain magnetic resonance imaging of limbic and thalamic volumes in pediatric bipolar disorder. American Journal of Psychiatry, 162(7), 1256--1265.
+    \item Freeborough, P. A., \& Fox, N. C. (1997). The boundary shift integral: An accurate and robust measure of cerebral volume changes from registered repeat MRI. IEEE Transactions on Medical Imaging, 16(5), 623--629.
+    \item Kempton, M. J., Underwood, T. S. A., Brunton, S., Stylios, F., Schmechtig, A., Ettinger, U., et al. (2011). A comprehensive testing protocol for MRI neuroanatomical segmentation techniques: Evaluation of a novel lateral ventricle segmentation method. NeuroImage, 58(4), 1051--1059.
     \item Kuijf, H. J., Bennink, E., Vincken, K. L., Weaver, N., Biessels, G. J., \& Viergever, M. A. (2024). MR Brain Segmentation Challenge 2018 Data (V1) [Conjunto de datos]. DataverseNL. https://doi.org/10.34894/E0U32Q
+    \item Mallat, S. G. (1989). A theory for multiresolution signal decomposition: The wavelet representation. IEEE Transactions on Pattern Analysis and Machine Intelligence, 11(7), 674--693.
+    \item Marcus, D. S., Wang, T. H., Parker, J., Csernansky, J. G., Morris, J. C., \& Buckner, R. L. (2007). Open Access Series of Imaging Studies (OASIS): Cross-sectional MRI data in young, middle aged, nondemented, and demented older adults. Journal of Cognitive Neuroscience, 19(9), 1498--1507.
     \item Marcus, D. S., Fotenos, A. F., Csernansky, J. G., Morris, J. C., \& Buckner, R. L. (2010). Open access series of imaging studies: Longitudinal MRI data in nondemented and demented older adults. Journal of Cognitive Neuroscience, 22(12), 2677--2684.
+    \item Nestor, S. M., Rupsingh, R., Borrie, M., Smith, M., Accomazzi, V., Wells, J. L., et al. (2008). Ventricular enlargement as a possible measure of Alzheimer's disease progression validated using the Alzheimer's disease neuroimaging initiative database. Brain, 131(9), 2443--2454.
+    \item Smith, S. M., Zhang, Y., Jenkinson, M., Chen, J., Matthews, P. M., Federico, A., \& De Stefano, N. (2002). Accurate, robust, and automated longitudinal and cross-sectional brain change analysis. NeuroImage, 17(1), 479--489.
     \item Tustison, N. J., Avants, B. B., Cook, P. A., Zheng, Y., Egan, A., Yushkevich, P. A., \& Gee, J. C. (2010). N4ITK: Improved N3 bias correction. IEEE Transactions on Medical Imaging, 29(6), 1310--1320. https://doi.org/10.1109/TMI.2010.2046908
+    \item Vrenken, H., Vos, E. K., van der Flier, W. M., Sluimer, I. C., Cover, K. S., Knol, D. L., \& Barkhof, F. (2014). Validation of the automated method VIENA: An accurate, precise, and robust measure of ventricular enlargement. Human Brain Mapping, 35(4), 1101--1110.
 \end{itemize}
 
 
