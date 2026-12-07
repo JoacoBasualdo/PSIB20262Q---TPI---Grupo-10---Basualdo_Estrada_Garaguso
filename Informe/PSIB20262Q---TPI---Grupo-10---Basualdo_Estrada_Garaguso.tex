@@ -260,6 +260,28 @@ El procesamiento se implementó en Python, utilizando NumPy y SciPy para el cál
 
 Además, se desarrolló una interfaz gráfica con PySide6 (\texttt{Interfaz/App.py}) que permite seleccionar un paciente, la cantidad de visitas y las validaciones a ejecutar, y muestra los resultados en una pestaña por etapa del procesamiento, con la opción de exportar el reporte en PDF.
 
+\subsection{Clasificador}
+
+Para evaluar si las medidas extraídas de la imagen permiten distinguir sujetos sin demencia de sujetos con demencia, se entrenó un clasificador sobre la primera visita de los 150 sujetos de OASIS-2. Los sujetos se procesaron en tres lotes de 50 con el mismo pipeline y luego se unieron en una única tabla. La variable a predecir fue la presencia de demencia en esa visita: CDR = 0 (sin demencia, 85 sujetos) frente a CDR $>$ 0 (con demencia, 65 sujetos).
+
+\textbf{Variables.} 
+Se usaron 28 medidas por sujeto: edad, sexo, fracción ventricular y asimetría de los ventrículos, proporción de tejido en la zona intracraneal, las texturas GLCM 2D y 3D de la banda periventricular, las energías wavelet y tres medidas de la región hipocampal. Los volúmenes se dividieron por la zona intracraneal para no depender del tamaño de la cabeza. Para el hipocampo no se hizo una segmentación individual: el mapa de probabilidad del atlas Harvard-Oxford se llevó a cada paciente con el registro afín al MNI152, y se midió qué parte de esa región es tejido. Esto funciona como un índice de atrofia temporal medial. Se excluyeron las variables clínicas (CDR, MMSE, educación, nivel socioeconómico) y las medidas que provee OASIS (eTIV, nWBV, ASF), para que el modelo use solamente la información obtenida por el pipeline.
+
+\textbf{División de los datos.} 
+Se separaron 30 sujetos como conjunto de prueba, estratificados por grupo (sanos estables, \textit{converted} y dementes), y los 120 restantes se usaron para entrenar. El conjunto de prueba no se usó en ninguna decisión del entrenamiento.
+
+\textbf{Modelos.} 
+Se compararon un \textit{random forest} y un perceptrón multicapa (MLP), cada uno con y sin reducción de dimensión por análisis de componentes principales (PCA). En todos los casos, los valores faltantes se completaron con la mediana y las variables se estandarizaron, ajustando esos pasos solo con los datos de entrenamiento. Los hiperparámetros (profundidad de los árboles, tamaño de la capa oculta, regularización y cantidad de componentes) se eligieron por búsqueda en grilla con validación cruzada estratificada de 5 particiones, maximizando el área bajo la curva ROC (AUC). Como referencia se ajustaron dos regresiones logísticas: una con la edad sola y otra con edad y nWBV de OASIS.
+
+\textbf{Evaluación.} 
+En el conjunto de prueba se calcularon el AUC, con un intervalo de confianza del 95\% obtenido por remuestreo \textit{bootstrap}, y la sensibilidad y especificidad con un umbral de 0,5. Como 30 sujetos es una muestra chica, el procedimiento completo se repitió con 10 divisiones distintas de entrenamiento y prueba, para medir cuánto depende el resultado de la división elegida.
+
+\textbf{Importancia de las variables.} 
+Se estimó por permutación dentro de la validación cruzada: se mezclan los valores de una variable y se mide cuánto cae el AUC. Además de hacerlo variable por variable, se permutaron juntas las variables de cada familia (hipocampo, ventrículos, tejido, textura 2D, textura 3D, wavelets, edad y sexo), porque muchas están correlacionadas entre sí.
+
+\textbf{Sujetos \textit{converted}.} 
+Los 14 sujetos que estaban sanos en la primera visita y desarrollaron demencia después se analizaron por separado. Para cada sujeto se obtuvo la probabilidad de demencia asignada por un modelo que no lo había visto. Para los 120 de entrenamiento, esa probabilidad sale de la validación cruzada, y para los 30 de prueba, del modelo final. Luego se compararon las probabilidades de los \textit{converted}, los sanos estables y los dementes con la prueba de Mann-Whitney, de forma exploratoria.
+
 \section{Resultados}
 
 \subsection{Validación del método}
@@ -336,6 +358,56 @@ La Figura~\ref{fig:comparacion} muestra la comparación anatómica entre la prim
 
 El análisis de textura periventricular del paciente OAS2\_0048 mostró un aumento general del contraste y la entropía, acompañado de una disminución de la homogeneidad y la energía, aunque con variaciones entre visitas. La región analizada, su matriz GLCM y la evolución longitudinal de estas características se presentan en el Anexo, Figuras~\ref{fig:banda_textura}, \ref{fig:glcm_textura} y \ref{fig:evolucion_textura}.
 
+\subsection{Clasificación}
+
+Todos los modelos basados en la imagen superaron a las referencias (Tabla~\ref{tab:clasificador}, Figura~\ref{fig:roc}). El MLP obtuvo el mejor desempeño, con un AUC de 0,79 en la división principal y de 0,83 $\pm$ 0,07 en promedio de las 10 divisiones, y superó a la referencia de edad y nWBV en las 10 divisiones. Las diferencias entre los cuatro modelos fueron menores que la variación entre divisiones, y la reducción por PCA no cambió el desempeño. La edad sola no tuvo capacidad de clasificación (AUC $\approx$ 0,5).
+
+\begin{table}[H]
+\centering
+\caption{Desempeño de los clasificadores. AUC en la división principal (30 sujetos de prueba) con su IC 95\%, AUC en la validación cruzada del entrenamiento y AUC promedio de 10 divisiones distintas. Sensibilidad (Sens.) y especificidad (Esp.) con umbral 0,5 en la división principal.}
+\label{tab:clasificador}
+\begin{tabular}{lccccc}
+\hline
+Modelo & AUC prueba (IC 95\%) & AUC val. cruzada & AUC 10 divisiones & Sens. & Esp. \\
+\hline
+Random forest        & 0,71 (0,50--0,88) & 0,82 & 0,79 $\pm$ 0,08 & 0,38 & 0,82 \\
+Random forest + PCA  & 0,73 (0,53--0,90) & 0,79 & 0,80 $\pm$ 0,06 & 0,31 & 0,82 \\
+MLP                  & 0,79 (0,61--0,92) & 0,86 & 0,83 $\pm$ 0,07 & 0,38 & 0,88 \\
+MLP + PCA            & 0,74 (0,55--0,90) & 0,86 & 0,83 $\pm$ 0,07 & 0,38 & 0,82 \\
+\hline
+Ref.: edad           & 0,51 (0,29--0,72) & 0,53 & 0,45 $\pm$ 0,11 & 0,08 & 0,88 \\
+Ref.: edad + nWBV    & 0,53 (0,32--0,75) & 0,77 & 0,71 $\pm$ 0,10 & 0,38 & 0,76 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{../Resultados/Clasificacion/curvas_roc}
+\caption{Curvas ROC en el conjunto de prueba (n = 30).}
+\label{fig:roc}
+\end{figure}
+
+Con el umbral de 0,5, la especificidad fue alta (82--88\%) y la sensibilidad baja. Sobre los 150 sujetos, el MLP identificó como dementes al 85\% de los sujetos con CDR 1, pero solo al 56\% de los CDR 0,5, y clasificó como dementes al 13\% de los sanos. Elegir el umbral en el entrenamiento con el índice de Youden no mejoró la sensibilidad de forma apreciable: con el MLP se detectó un demente más a costa de un sano.
+
+La región hipocampal fue, por lejos, la familia más importante: al permutarla, el AUC cayó 0,32. Le siguieron la edad y el sexo (0,03) y la proporción de tejido (0,01). Las texturas, las wavelets y los ventrículos no aportaron de forma apreciable (Figura~\ref{fig:importancia}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../Resultados/Clasificacion/importancia_variables}
+\caption{Importancia de las variables: por impureza en el \textit{random forest} (izquierda) y por permutación en la validación cruzada, por variable (centro) y por familia (derecha).}
+\label{fig:importancia}
+\end{figure}
+
+En la primera visita, los \textit{converted} recibieron probabilidades intermedias entre los sanos estables y los dementes. Las medianas del \textit{random forest} fueron 0,22, 0,42 y 0,67, y las del MLP, 0,24, 0,31 y 0,59 (Figura~\ref{fig:converted}). La diferencia con los dementes fue significativa ($p < 0{,}01$), pero la diferencia con los sanos no lo fue ($p = 0{,}18$ a $0{,}41$). Con el modelo de edad sola, los tres grupos recibieron probabilidades similares.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../Resultados/Clasificacion/converted_probabilidades}
+\caption{Probabilidad de demencia asignada en la primera visita a cada sujeto, por grupo de evolución.}
+\label{fig:converted}
+\end{figure}
+
 \section{Conclusiones}
 
 \subsection{Discusión}
@@ -347,6 +419,16 @@ El paciente sano también presentó expansión ventricular, compatible con el en
 En los pacientes con demencia, el método estimó tasas de atrofia superiores a las publicadas por OASIS. En OAS2\_0048 se observó una caída pronunciada del volumen cerebral entre MR2 y MR3, seguida de una leve recuperación, lo que sugiere un error de medición, ya sea del registro entre visitas o del volumen parcial entre tejido y LCR. Por ello, las tendencias se estimaron mediante regresión lineal sobre todas las visitas, evitando basar las conclusiones en mediciones aisladas.
 
 El análisis de textura complementó las mediciones volumétricas al caracterizar la distribución espacial de intensidades del tejido periventricular. El ensayo test-retest mostró una menor variabilidad para la entropía (1,13\%) que para la homogeneidad (3,90\%) y el contraste (7,11\%). Sin embargo, la repetibilidad presentó diferencias entre pacientes, por lo que las variaciones longitudinales deben interpretarse con cautela y no pueden atribuirse directamente a procesos neurodegenerativos sin una validación adicional.
+
+Las medidas de imagen logran una mejor distinción de sanos y dementes que la edad y el nWBV de OASIS, independientemente del modelo o del uso de PCA.
+
+La atrofia de la región hipocampal tiene el mayor peso, lo cual coincide con que es de las primeras estructuras afectadas por el Alzheimer.
+
+Los ventrículos, aunque dieron buenos resultados para el seguimiento de un paciente, no resultan muy efectivos para comparar entre pacientes pues varían mucho en tamaño de persona a persona.
+
+La baja sensibilidad del modelo viene de los sujetos CDR 0,5 pues los cambios estructurales por la progresión de su demencia se solapa con la progresión del cerebro en el envejecimiento normal. Modificar el umbral no afecta los resultados considerablemente.
+
+Los converted (es decir, aquellos que en la primera visita tenían CDR 0 pero este incrementó con el tiempo) quedan entre los sanos y los dementes, sin embargo por la cantidad de muestras no se puede encontrar una diferencia con los sanos estadísticamente significativa.
 \subsection{Limitaciones}
  
 \begin{itemize}
@@ -356,7 +438,10 @@ El análisis de textura complementó las mediciones volumétricas al caracteriza
     \item Los resultados varían alrededor de un 1\% entre ejecuciones, debido a que la biblioteca de registro (SimpleITK) distribuye el cálculo entre varios hilos del procesador.
     \item El test-retest mide el error dentro de una misma sesión, con el paciente en la misma posición. No incluye el error entre visitas, que suma el registro entre sesiones y las diferencias de posicionamiento y de adquisición, por lo que el error real al comparar dos visitas es mayor que el informado. En OAS2\_0048, la correlación del registro entre visitas disminuyó de 0,98 en la segunda visita a 0,89 en la quinta, y el salto del volumen de tejido entre la segunda y la tercera visita sugiere que ese error puede alcanzar varios puntos porcentuales en el tejido.
     \item La textura depende de la calidad de las imágenes y de la segmentación ventricular. Además, la banda analizada puede comprender distintos vóxeles entre visitas.
-
+    \item La muestra es chica, 150 sujetos en total y 30 de prueba (AUC entre 0,75 y 0,98 según divisiones), haciendo que los resultados se vean afectados por qué sujetos entraron en la prueba.
+    \item El índice hipocampal sale de una región de un atlas, no de una segmentación individual validada.
+    \item Hay dos variables en el hipocampo (fracción/ocupación) que resultan casi redundantes.
+    \item La cantidad elevada de dementes muy leves (CDR 0,5) limita la sensibilidad del modelo.
 \end{itemize}
  
 \clearpage
