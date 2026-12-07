@@ -183,18 +183,47 @@ Se utilizó el conjunto de datos longitudinal OASIS-2 (Marcus et al., 2010), des
  
 Se seleccionaron cuatro pacientes con distintas evoluciones clínicas: un sujeto sano (\textbf{OAS2\_0070}, cinco visitas entre los 80 y 86 años, CDR 0 en todas), dos con demencia (\textbf{OAS2\_0048}, cinco visitas entre los 66 y 69 años con CDR 1 sostenido; y \textbf{OAS2\_0087}, dos visitas a los 96 y 98 años con progresión de CDR 1 a 2) y uno \textit{converted} (\textbf{OAS2\_0127}, cinco visitas entre los 79 y 86 años, que pasó de CDR 0 a 0,5 desde la segunda visita).
 
+
 \subsection{Acondicionamiento de las imágenes}
- 
-Cada visita se acondicionó en tres pasos, con el objetivo de que el mismo tejido tenga el mismo brillo en toda la imagen y en todas las visitas:
- 
+
+Cada visita se acondicionó mediante tres etapas, con el
+objetivo de reducir el ruido y mejorar la comparabilidad
+de las intensidades entre adquisiciones y visitas:
+
 \begin{enumerate}
-    \item \textbf{Promediado de adquisiciones}: las adquisiciones de una misma sesión se alinearon con la primera (\texttt{mpr-1}) mediante un registro rígido de seis parámetros (tres rotaciones y tres traslaciones), que maximiza la información mutua entre las imágenes con un descenso por gradiente en tres resoluciones. Las imágenes alineadas se promediaron vóxel a vóxel, lo que reduce el ruido.
- 
-    \item \textbf{Corrección de la inhomogeneidad de campo (\textit{bias field})}: el resonador no ilumina la cabeza de forma pareja, por lo que un mismo tejido puede verse más claro o más oscuro según su ubicación. Esta variación lenta se estimó y corrigió con el algoritmo N4 (Tustison et al., 2010), calculado sobre una máscara de la cabeza. La máscara se obtuvo con el umbral de Otsu.
- 
-    \item \textbf{Normalización de intensidad}: dentro de la máscara de la cabeza, el percentil 1 de intensidad se llevó a 0 y el percentil 99 a 1, recortando los valores fuera de ese rango y fijando el fondo en 0. Así, el umbral de tejido es comparable entre visitas aunque el brillo general de las adquisiciones difiera.
+    \item \textbf{Promediado de adquisiciones:}
+    las adquisiciones de una misma sesión se alinearon
+    con la primera (mpr-1) mediante un registro rígido
+    de seis parámetros. Como métrica de similitud se
+    utilizó la información mutua de Mattes, que
+    cuantifica la dependencia estadística entre las
+    intensidades de ambas imágenes, permitiendo evaluar
+    su correspondencia sin exigir que sus intensidades
+    sean idénticas. La optimización se realizó mediante
+    descenso por gradiente en tres resoluciones.
+    Finalmente, las imágenes alineadas se promediaron
+    vóxel a vóxel para reducir el ruido.
+
+    \item \textbf{Corrección de la inhomogeneidad de campo
+    (\textit{bias field}):}
+    las inhomogeneidades del campo de radiofrecuencia
+    y de la sensibilidad espacial de la bobina pueden
+    producir variaciones lentas de intensidad en un
+    mismo tejido. El algoritmo N4 (Tustison et al., 2010)
+    estima iterativamente un campo multiplicativo suave
+    mediante funciones B-spline, buscando reducir el
+    ensanchamiento del histograma de intensidades.
+    La imagen se corrige dividiéndola por el campo
+    estimado. El procedimiento se realizó sobre una
+    máscara de la cabeza obtenida mediante Otsu.
+
+    \item \textbf{Normalización de intensidad:}
+    dentro de la máscara de la cabeza, los percentiles
+    1 y 99 se llevaron a 0 y 1, respectivamente,
+    recortando las intensidades fuera de dicho intervalo
+    y fijando el fondo en 0. Esto mejora la
+    comparabilidad de las intensidades entre visitas.
 \end{enumerate}
- 
 
 \subsection{Extracción del cerebro}
  
@@ -204,6 +233,18 @@ El umbral por sí solo no alcanza, ya que también incluye grasa y músculo del 
  
 Inicialmente se probó una extracción basada solo en erosión y dilatación morfológicas, pero se descartó porque en cerebros con atrofia las circunvoluciones finas desaparecían con la erosión y no se recuperaban.
  
+Dado que el umbral de segmentación se recalcula mediante
+k-means en cada visita, sus variaciones pueden modificar
+el volumen de tejido estimado independientemente de los
+cambios anatómicos. Para evaluar este efecto, se registró
+el umbral de cada visita y se repitió la medición del
+volumen utilizando el umbral de la primera visita,
+manteniendo las restantes etapas de segmentación.
+Se compararon los volúmenes obtenidos y sus tasas
+anuales de cambio mediante regresión lineal, con el
+objetivo de cuantificar la sensibilidad de las mediciones
+longitudinales a la elección del umbral.
+
 \subsection{Comparación entre visitas}
  
 Para que las mediciones de distintas visitas sean comparables, deben realizarse siempre sobre la misma región. Por ello, el atlas se registra únicamente en la primera visita y la zona intracraneal obtenida se traslada a las visitas siguientes mediante un registro rígido (rotación y traslación), dado que el cráneo no cambia con los años. Como la posición de la cabeza varía entre visitas, el registro se inicia desde dos puntos de partida (una búsqueda de la inclinación de la cabeza y una estimación obtenida a partir del atlas) y se conserva el que logra la mayor correlación de intensidades dentro del cerebro.
@@ -223,9 +264,72 @@ Los ventrículos laterales se segmentaron combinando un atlas anatómico con el 
  
 Cada segmentación recibe un estado de control: se marca para revisión si el atlas no se superpone con la imagen, si no se encuentran regiones candidatas, si la región cubre menos del 12\% de la etiqueta del atlas o si el volumen total queda fuera del rango de 2 a 120~ml. Cuando no se detecta ningún problema, el estado indica únicamente que la máscara debe inspeccionarse visualmente en el reporte (\texttt{REVISAR\_MASCARA}).
 
+
+Las imágenes de magnitud de resonancia magnética pueden
+presentar ruido de distribución Rician, que introduce
+un sesgo positivo de intensidad, especialmente en regiones
+de baja señal como el LCR. Este efecto puede provocar
+que vóxeles pertenecientes al LCR superen el umbral de
+segmentación, alterando los bordes y el volumen ventricular
+estimado.
+
+Para justificar el suavizado gaussiano de $0,6$ mm,
+se evaluaron filtros gaussianos de $0,3$, $0,6$ y $1$ mm,
+un filtro de mediana de $3\times3\times3$ vóxeles y la
+ausencia de filtrado. La comparación se realizó sobre
+un fantoma tridimensional con distintos niveles de ruido
+Rician y sobre las primeras visitas de los cuatro
+pacientes de OASIS. Se analizaron el coeficiente Dice,
+el error volumétrico y la conservación de los bordes.
+Los parámetros gaussianos se expresaron en unidades
+físicas, considerando el tamaño de vóxel de cada eje.
+
+
 \subsection{Análisis de textura periventricular}
 
-Para complementar las mediciones volumétricas, se analizó la textura del tejido que rodea los ventrículos laterales. A partir de la segmentación ventricular se delimitó una banda de 4~mm mediante una dilatación morfológica, excluyendo posteriormente el líquido cefalorraquídeo. Sobre las imágenes normalizadas se calcularon matrices de coocurrencia de niveles de gris (GLCM), utilizando 32 niveles de intensidad, una distancia de un vóxel y cuatro orientaciones ($0^\circ$, $45^\circ$, $90^\circ$ y $135^\circ$). Se obtuvieron cinco características: contraste, homogeneidad, energía, correlación y entropía, que permiten describir la distribución espacial y la variabilidad de las intensidades. Además, se calcularon la media y el desvío estándar de la región.
+Para complementar las mediciones volumétricas, se analizó
+la textura del tejido que rodea los ventrículos laterales.
+Inicialmente, se delimitó una banda de 4 mm mediante una
+dilatación morfológica de la máscara ventricular,
+excluyendo los vóxeles clasificados como LCR.
+
+El análisis bidimensional se realizó mediante matrices
+de coocurrencia de niveles de gris (GLCM), calculadas
+sobre cortes axiales con 32 niveles de intensidad,
+una distancia de un vóxel y cuatro orientaciones
+($0^\circ$, $45^\circ$, $90^\circ$ y $135^\circ$).
+Las matrices de cada corte y orientación se sumaron
+y posteriormente se normalizaron. Se calcularon el
+contraste, la homogeneidad, la energía, la correlación
+y la entropía, junto con la media y el desvío estándar
+de intensidad de la región.
+
+Debido a la anisotropía de los vóxeles
+($1\times1\times1,25$ mm), las operaciones morfológicas
+se realizaron utilizando distancias físicas en milímetros.
+Sin embargo, las GLCM se calcularon sobre la grilla
+de vóxeles, sin igualar las distancias físicas entre
+todas las orientaciones.
+
+El efecto de volumen parcial entre tejido cerebral y
+LCR puede modificar las intensidades de los vóxeles
+cercanos al borde ventricular, afectando especialmente
+el contraste y la entropía. Para reducir su influencia,
+se incorporó una banda ubicada entre 1 y 5 mm del
+contorno ventricular, excluyendo además las regiones
+próximas a otras zonas identificadas como LCR.
+
+Sobre esta nueva región se calcularon matrices GLCM
+tridimensionales en 13 direcciones y características
+multiescala mediante la transformada wavelet estacionaria
+de Haar de dos niveles.
+
+No obstante, dado que la banda se redefine a partir de
+la segmentación de cada visita, su geometría y los
+vóxeles que la componen pueden variar con la expansión
+ventricular. Por lo tanto, los cambios texturales
+observados no pueden atribuirse exclusivamente a
+modificaciones microestructurales del tejido.
 
 \subsection{Medidas}
  
@@ -357,56 +461,6 @@ La Figura~\ref{fig:comparacion} muestra la comparación anatómica entre la prim
 
 
 El análisis de textura periventricular del paciente OAS2\_0048 mostró un aumento general del contraste y la entropía, acompañado de una disminución de la homogeneidad y la energía, aunque con variaciones entre visitas. La región analizada, su matriz GLCM y la evolución longitudinal de estas características se presentan en el Anexo, Figuras~\ref{fig:banda_textura}, \ref{fig:glcm_textura} y \ref{fig:evolucion_textura}.
-
-\subsection{Clasificación}
-
-Todos los modelos basados en la imagen superaron a las referencias (Tabla~\ref{tab:clasificador}, Figura~\ref{fig:roc}). El MLP obtuvo el mejor desempeño, con un AUC de 0,79 en la división principal y de 0,83 $\pm$ 0,07 en promedio de las 10 divisiones, y superó a la referencia de edad y nWBV en las 10 divisiones. Las diferencias entre los cuatro modelos fueron menores que la variación entre divisiones, y la reducción por PCA no cambió el desempeño. La edad sola no tuvo capacidad de clasificación (AUC $\approx$ 0,5).
-
-\begin{table}[H]
-\centering
-\caption{Desempeño de los clasificadores. AUC en la división principal (30 sujetos de prueba) con su IC 95\%, AUC en la validación cruzada del entrenamiento y AUC promedio de 10 divisiones distintas. Sensibilidad (Sens.) y especificidad (Esp.) con umbral 0,5 en la división principal.}
-\label{tab:clasificador}
-\begin{tabular}{lccccc}
-\hline
-Modelo & AUC prueba (IC 95\%) & AUC val. cruzada & AUC 10 divisiones & Sens. & Esp. \\
-\hline
-Random forest        & 0,71 (0,50--0,88) & 0,82 & 0,79 $\pm$ 0,08 & 0,38 & 0,82 \\
-Random forest + PCA  & 0,73 (0,53--0,90) & 0,79 & 0,80 $\pm$ 0,06 & 0,31 & 0,82 \\
-MLP                  & 0,79 (0,61--0,92) & 0,86 & 0,83 $\pm$ 0,07 & 0,38 & 0,88 \\
-MLP + PCA            & 0,74 (0,55--0,90) & 0,86 & 0,83 $\pm$ 0,07 & 0,38 & 0,82 \\
-\hline
-Ref.: edad           & 0,51 (0,29--0,72) & 0,53 & 0,45 $\pm$ 0,11 & 0,08 & 0,88 \\
-Ref.: edad + nWBV    & 0,53 (0,32--0,75) & 0,77 & 0,71 $\pm$ 0,10 & 0,38 & 0,76 \\
-\hline
-\end{tabular}
-\end{table}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.55\textwidth]{../Resultados/Clasificacion/curvas_roc}
-\caption{Curvas ROC en el conjunto de prueba (n = 30).}
-\label{fig:roc}
-\end{figure}
-
-Con el umbral de 0,5, la especificidad fue alta (82--88\%) y la sensibilidad baja. Sobre los 150 sujetos, el MLP identificó como dementes al 85\% de los sujetos con CDR 1, pero solo al 56\% de los CDR 0,5, y clasificó como dementes al 13\% de los sanos. Elegir el umbral en el entrenamiento con el índice de Youden no mejoró la sensibilidad de forma apreciable: con el MLP se detectó un demente más a costa de un sano.
-
-La región hipocampal fue, por lejos, la familia más importante: al permutarla, el AUC cayó 0,32. Le siguieron la edad y el sexo (0,03) y la proporción de tejido (0,01). Las texturas, las wavelets y los ventrículos no aportaron de forma apreciable (Figura~\ref{fig:importancia}).
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{../Resultados/Clasificacion/importancia_variables}
-\caption{Importancia de las variables: por impureza en el \textit{random forest} (izquierda) y por permutación en la validación cruzada, por variable (centro) y por familia (derecha).}
-\label{fig:importancia}
-\end{figure}
-
-En la primera visita, los \textit{converted} recibieron probabilidades intermedias entre los sanos estables y los dementes. Las medianas del \textit{random forest} fueron 0,22, 0,42 y 0,67, y las del MLP, 0,24, 0,31 y 0,59 (Figura~\ref{fig:converted}). La diferencia con los dementes fue significativa ($p < 0{,}01$), pero la diferencia con los sanos no lo fue ($p = 0{,}18$ a $0{,}41$). Con el modelo de edad sola, los tres grupos recibieron probabilidades similares.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{../Resultados/Clasificacion/converted_probabilidades}
-\caption{Probabilidad de demencia asignada en la primera visita a cada sujeto, por grupo de evolución.}
-\label{fig:converted}
-\end{figure}
 
 \section{Conclusiones}
 
