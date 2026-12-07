@@ -183,18 +183,47 @@ Se utilizó el conjunto de datos longitudinal OASIS-2 (Marcus et al., 2010), des
  
 Se seleccionaron cuatro pacientes con distintas evoluciones clínicas: un sujeto sano (\textbf{OAS2\_0070}, cinco visitas entre los 80 y 86 años, CDR 0 en todas), dos con demencia (\textbf{OAS2\_0048}, cinco visitas entre los 66 y 69 años con CDR 1 sostenido; y \textbf{OAS2\_0087}, dos visitas a los 96 y 98 años con progresión de CDR 1 a 2) y uno \textit{converted} (\textbf{OAS2\_0127}, cinco visitas entre los 79 y 86 años, que pasó de CDR 0 a 0,5 desde la segunda visita).
 
+
 \subsection{Acondicionamiento de las imágenes}
- 
-Cada visita se acondicionó en tres pasos, con el objetivo de que el mismo tejido tenga el mismo brillo en toda la imagen y en todas las visitas:
- 
+
+Cada visita se acondicionó mediante tres etapas, con el
+objetivo de reducir el ruido y mejorar la comparabilidad
+de las intensidades entre adquisiciones y visitas:
+
 \begin{enumerate}
-    \item \textbf{Promediado de adquisiciones}: las adquisiciones de una misma sesión se alinearon con la primera (\texttt{mpr-1}) mediante un registro rígido de seis parámetros (tres rotaciones y tres traslaciones), que maximiza la información mutua entre las imágenes con un descenso por gradiente en tres resoluciones. Las imágenes alineadas se promediaron vóxel a vóxel, lo que reduce el ruido.
- 
-    \item \textbf{Corrección de la inhomogeneidad de campo (\textit{bias field})}: el resonador no ilumina la cabeza de forma pareja, por lo que un mismo tejido puede verse más claro o más oscuro según su ubicación. Esta variación lenta se estimó y corrigió con el algoritmo N4 (Tustison et al., 2010), calculado sobre una máscara de la cabeza. La máscara se obtuvo con el umbral de Otsu.
- 
-    \item \textbf{Normalización de intensidad}: dentro de la máscara de la cabeza, el percentil 1 de intensidad se llevó a 0 y el percentil 99 a 1, recortando los valores fuera de ese rango y fijando el fondo en 0. Así, el umbral de tejido es comparable entre visitas aunque el brillo general de las adquisiciones difiera.
+    \item \textbf{Promediado de adquisiciones:}
+    las adquisiciones de una misma sesión se alinearon
+    con la primera (mpr-1) mediante un registro rígido
+    de seis parámetros. Como métrica de similitud se
+    utilizó la información mutua de Mattes, que
+    cuantifica la dependencia estadística entre las
+    intensidades de ambas imágenes, permitiendo evaluar
+    su correspondencia sin exigir que sus intensidades
+    sean idénticas. La optimización se realizó mediante
+    descenso por gradiente en tres resoluciones.
+    Finalmente, las imágenes alineadas se promediaron
+    vóxel a vóxel para reducir el ruido.
+
+    \item \textbf{Corrección de la inhomogeneidad de campo
+    (\textit{bias field}):}
+    las inhomogeneidades del campo de radiofrecuencia
+    y de la sensibilidad espacial de la bobina pueden
+    producir variaciones lentas de intensidad en un
+    mismo tejido. El algoritmo N4 (Tustison et al., 2010)
+    estima iterativamente un campo multiplicativo suave
+    mediante funciones B-spline, buscando reducir el
+    ensanchamiento del histograma de intensidades.
+    La imagen se corrige dividiéndola por el campo
+    estimado. El procedimiento se realizó sobre una
+    máscara de la cabeza obtenida mediante Otsu.
+
+    \item \textbf{Normalización de intensidad:}
+    dentro de la máscara de la cabeza, los percentiles
+    1 y 99 se llevaron a 0 y 1, respectivamente,
+    recortando las intensidades fuera de dicho intervalo
+    y fijando el fondo en 0. Esto mejora la
+    comparabilidad de las intensidades entre visitas.
 \end{enumerate}
- 
 
 \subsection{Extracción del cerebro}
  
@@ -204,6 +233,18 @@ El umbral por sí solo no alcanza, ya que también incluye grasa y músculo del 
  
 Inicialmente se probó una extracción basada solo en erosión y dilatación morfológicas, pero se descartó porque en cerebros con atrofia las circunvoluciones finas desaparecían con la erosión y no se recuperaban.
  
+Dado que el umbral de segmentación se recalcula mediante
+k-means en cada visita, sus variaciones pueden modificar
+el volumen de tejido estimado independientemente de los
+cambios anatómicos. Para evaluar este efecto, se registró
+el umbral de cada visita y se repitió la medición del
+volumen utilizando el umbral de la primera visita,
+manteniendo las restantes etapas de segmentación.
+Se compararon los volúmenes obtenidos y sus tasas
+anuales de cambio mediante regresión lineal, con el
+objetivo de cuantificar la sensibilidad de las mediciones
+longitudinales a la elección del umbral.
+
 \subsection{Comparación entre visitas}
  
 Para que las mediciones de distintas visitas sean comparables, deben realizarse siempre sobre la misma región. Por ello, el atlas se registra únicamente en la primera visita y la zona intracraneal obtenida se traslada a las visitas siguientes mediante un registro rígido (rotación y traslación), dado que el cráneo no cambia con los años. Como la posición de la cabeza varía entre visitas, el registro se inicia desde dos puntos de partida (una búsqueda de la inclinación de la cabeza y una estimación obtenida a partir del atlas) y se conserva el que logra la mayor correlación de intensidades dentro del cerebro.
@@ -223,9 +264,72 @@ Los ventrículos laterales se segmentaron combinando un atlas anatómico con el 
  
 Cada segmentación recibe un estado de control: se marca para revisión si el atlas no se superpone con la imagen, si no se encuentran regiones candidatas, si la región cubre menos del 12\% de la etiqueta del atlas o si el volumen total queda fuera del rango de 2 a 120~ml. Cuando no se detecta ningún problema, el estado indica únicamente que la máscara debe inspeccionarse visualmente en el reporte (\texttt{REVISAR\_MASCARA}).
 
+
+Las imágenes de magnitud de resonancia magnética pueden
+presentar ruido de distribución Rician, que introduce
+un sesgo positivo de intensidad, especialmente en regiones
+de baja señal como el LCR. Este efecto puede provocar
+que vóxeles pertenecientes al LCR superen el umbral de
+segmentación, alterando los bordes y el volumen ventricular
+estimado.
+
+Para justificar el suavizado gaussiano de $0,6$ mm,
+se evaluaron filtros gaussianos de $0,3$, $0,6$ y $1$ mm,
+un filtro de mediana de $3\times3\times3$ vóxeles y la
+ausencia de filtrado. La comparación se realizó sobre
+un fantoma tridimensional con distintos niveles de ruido
+Rician y sobre las primeras visitas de los cuatro
+pacientes de OASIS. Se analizaron el coeficiente Dice,
+el error volumétrico y la conservación de los bordes.
+Los parámetros gaussianos se expresaron en unidades
+físicas, considerando el tamaño de vóxel de cada eje.
+
+
 \subsection{Análisis de textura periventricular}
 
-Para complementar las mediciones volumétricas, se analizó la textura del tejido que rodea los ventrículos laterales. A partir de la segmentación ventricular se delimitó una banda de 4~mm mediante una dilatación morfológica, excluyendo posteriormente el líquido cefalorraquídeo. Sobre las imágenes normalizadas se calcularon matrices de coocurrencia de niveles de gris (GLCM), utilizando 32 niveles de intensidad, una distancia de un vóxel y cuatro orientaciones ($0^\circ$, $45^\circ$, $90^\circ$ y $135^\circ$). Se obtuvieron cinco características: contraste, homogeneidad, energía, correlación y entropía, que permiten describir la distribución espacial y la variabilidad de las intensidades. Además, se calcularon la media y el desvío estándar de la región.
+Para complementar las mediciones volumétricas, se analizó
+la textura del tejido que rodea los ventrículos laterales.
+Inicialmente, se delimitó una banda de 4 mm mediante una
+dilatación morfológica de la máscara ventricular,
+excluyendo los vóxeles clasificados como LCR.
+
+El análisis bidimensional se realizó mediante matrices
+de coocurrencia de niveles de gris (GLCM), calculadas
+sobre cortes axiales con 32 niveles de intensidad,
+una distancia de un vóxel y cuatro orientaciones
+($0^\circ$, $45^\circ$, $90^\circ$ y $135^\circ$).
+Las matrices de cada corte y orientación se sumaron
+y posteriormente se normalizaron. Se calcularon el
+contraste, la homogeneidad, la energía, la correlación
+y la entropía, junto con la media y el desvío estándar
+de intensidad de la región.
+
+Debido a la anisotropía de los vóxeles
+($1\times1\times1,25$ mm), las operaciones morfológicas
+se realizaron utilizando distancias físicas en milímetros.
+Sin embargo, las GLCM se calcularon sobre la grilla
+de vóxeles, sin igualar las distancias físicas entre
+todas las orientaciones.
+
+El efecto de volumen parcial entre tejido cerebral y
+LCR puede modificar las intensidades de los vóxeles
+cercanos al borde ventricular, afectando especialmente
+el contraste y la entropía. Para reducir su influencia,
+se incorporó una banda ubicada entre 1 y 5 mm del
+contorno ventricular, excluyendo además las regiones
+próximas a otras zonas identificadas como LCR.
+
+Sobre esta nueva región se calcularon matrices GLCM
+tridimensionales en 13 direcciones y características
+multiescala mediante la transformada wavelet estacionaria
+de Haar de dos niveles.
+
+No obstante, dado que la banda se redefine a partir de
+la segmentación de cada visita, su geometría y los
+vóxeles que la componen pueden variar con la expansión
+ventricular. Por lo tanto, los cambios texturales
+observados no pueden atribuirse exclusivamente a
+modificaciones microestructurales del tejido.
 
 \subsection{Medidas}
  
@@ -335,6 +439,143 @@ La Figura~\ref{fig:comparacion} muestra la comparación anatómica entre la prim
 
 
 El análisis de textura periventricular del paciente OAS2\_0048 mostró un aumento general del contraste y la entropía, acompañado de una disminución de la homogeneidad y la energía, aunque con variaciones entre visitas. La región analizada, su matriz GLCM y la evolución longitudinal de estas características se presentan en el Anexo, Figuras~\ref{fig:banda_textura}, \ref{fig:glcm_textura} y \ref{fig:evolucion_textura}.
+
+
+\subsection{Mejoras del procesamiento y validación}
+
+\subsubsection{Ruido Rician y selección del filtro}
+
+Para justificar el suavizado aplicado durante la segmentación
+ventricular, se evaluó la influencia del ruido Rician sobre
+un fantoma tridimensional de geometría conocida. El ruido
+se simuló mediante:
+
+\begin{equation}
+    M=\sqrt{(A+n_1)^2+n_2^2}
+\end{equation}
+
+donde $A$ es la intensidad original y $n_1$ y $n_2$ son
+componentes gaussianas independientes de media nula.
+Se compararon filtros gaussianos de $0,3$, $0,6$ y $1$ mm,
+un filtro de mediana de $3\times3\times3$ vóxeles y la
+ausencia de filtrado, considerando cuatro niveles de ruido.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabular}{lccc}
+        \hline
+        Filtro & Dice & Error de borde & Error volumétrico \\
+               &      & (\%) & (\%) \\
+        \hline
+        Sin filtro   & 0,562 & 6,76  & +120,67 \\
+        Gauss 0,3 mm & 0,578 & 6,55  & +112,41 \\
+        Gauss 0,6 mm & \textbf{0,976} & \textbf{3,62} & \textbf{-4,28} \\
+        Gauss 1 mm   & 0,928 & 11,01 & -13,38 \\
+        Mediana      & 0,963 & 5,89  & -6,86 \\
+        \hline
+    \end{tabular}
+    \caption{Comparación de filtros para el mayor nivel
+    de ruido simulado ($\sigma_n=0,08$).}
+    \label{tab:filtros}
+\end{table}
+
+El filtro gaussiano de $0,6$ mm presentó el mejor
+compromiso entre reducción del ruido y conservación
+de los bordes, disminuyendo el error de clasificación
+en un 46,4\% respecto de la imagen sin filtrar.
+La comparación sobre las primeras visitas de los cuatro
+pacientes de OASIS mostró que un mayor suavizado
+produce una disminución sistemática del volumen
+ventricular estimado. En consecuencia, se conservó
+el filtro original de $0,6$ mm.
+
+La evaluación sobre OASIS cuantifica la similitud entre
+segmentaciones automáticas, sin disponer de una referencia
+manual para comparar los filtros.
+
+
+\subsubsection{Concordancia con OASIS}
+
+Se incorporó el análisis de Bland-Altman para complementar
+la comparación de las tasas de atrofia. Se calcularon
+las diferencias entre el nWBV propio y el publicado por
+OASIS, estimando el sesgo medio y los límites de
+concordancia mediante $\overline{d}\pm1,96s_d$.
+
+En las cinco visitas de OAS2\_0070 se obtuvo una
+correlación de Pearson de $r=0,873$, un sesgo de
+$+5,05$ puntos porcentuales y límites de concordancia
+de $[3,75;\,6,34]$ puntos porcentuales.
+Esto evidencia una sobreestimación sistemática del
+nWBV para el sujeto evaluado, a pesar de la elevada
+correlación entre ambos métodos. Estos resultados
+son preliminares y descriptivos.
+
+
+\subsubsection{Variabilidad entre visitas}
+
+Para contemplar la variabilidad introducida por el
+reposicionamiento y el registro entre sesiones, se
+estimó la dispersión de los residuos de la regresión
+lineal de los volúmenes longitudinales:
+
+\begin{equation}
+    s_e=\sqrt{\frac{\sum_{i=1}^{N}
+    (V_i-\widehat{V}_i)^2}{N-2}}
+\end{equation}
+
+En OAS2\_0070 se obtuvo una dispersión residual
+de 17,78 ml para el tejido cerebral y 0,97 ml para
+los ventrículos. La relación entre el cambio
+longitudinal ajustado y dicha dispersión fue de
+0,25 y 9,19, respectivamente, lo que sugiere una
+mayor capacidad para distinguir la expansión
+ventricular de la variabilidad longitudinal.
+
+Esta estimación requiere al menos tres visitas y
+puede incluir variaciones biológicas no lineales,
+además del error de medición.
+
+
+\subsubsection{Repetibilidad de las características}
+
+Se amplió el ensayo test-retest a las 18 características
+texturales, comparando dos adquisiciones independientes
+de una misma sesión en las primeras dos visitas de
+los cuatro pacientes ($n=8$).
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabular}{lcc}
+        \hline
+        Característica & Error relativo mediano (\%) \\
+        \hline
+        Volumen cerebral     & 0,55 \\
+        Volumen ventricular  & 0,37 \\
+        GLCM 2D              & 0,91--2,46 \\
+        GLCM 3D              & 0,45--2,79 \\
+        Wavelets             & 1,92--3,45 \\
+        \hline
+    \end{tabular}
+    \caption{Variabilidad entre adquisiciones de una misma
+    sesión. Para cada familia textural se presenta el rango
+    de las medianas de error relativo de sus características.}
+    \label{tab:repetibilidad_ampliada}
+\end{table}
+
+El análisis GLCM 3D presentó una menor variabilidad
+en cinco de las siete características comparables
+con GLCM 2D, aunque también se modificó la región
+de interés. Las energías relativas de wavelets
+resultaron más reproducibles que las absolutas.
+
+Los resultados respaldan la repetibilidad de las nuevas
+características utilizadas por el clasificador, aunque
+no garantizan su capacidad discriminativa y se encuentran
+limitados por el reducido tamaño de la muestra.
+
 
 \section{Conclusiones}
 
