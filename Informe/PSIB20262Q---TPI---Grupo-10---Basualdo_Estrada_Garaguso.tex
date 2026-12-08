@@ -162,7 +162,7 @@ Firma y Fecha & \\ \hline
 \phantomsection
 \addcontentsline{toc}{section}{Abstract}
 
-La enfermedad de Alzheimer produce atrofia cerebral, expansión ventricular y pérdida de volumen hipocampal, medibles en resonancias magnéticas T1. Se desarrolló un procesamiento automático de imágenes de OASIS-2 que acondiciona cada estudio (promediado, corrección N4 y normalización), extrae el cerebro con k-means y el atlas MNI152, segmenta los ventrículos laterales y estima el volumen hipocampal con el atlas Harvard-Oxford, y caracteriza la textura periventricular con matrices de coocurrencia 2D y 3D y la transformada wavelet. El método se aplicó al seguimiento longitudinal de cuatro pacientes y a la primera visita de los 150 sujetos del conjunto, con la que se entrenaron clasificadores \textit{random forest} y perceptrón multicapa para distinguir sujetos sin demencia (CDR = 0) de sujetos con demencia (CDR $>$ 0). La segmentación ventricular alcanzó un coeficiente Dice medio de 0,84 frente a segmentaciones manuales, con un error test-retest menor al 0,6\% en los volúmenes. El mejor clasificador obtuvo un AUC de 0,79 en el conjunto de prueba, superior al de los modelos basados en la edad y en el nWBV de OASIS, y la región hipocampal fue la familia de variables más influyente. Los sujetos que desarrollaron demencia durante el estudio recibieron probabilidades intermedias en su primera visita.
+La enfermedad de Alzheimer produce atrofia cerebral, expansión ventricular y pérdida de volumen hipocampal, medibles en resonancias magnéticas T1. Se desarrolló un procesamiento automático de imágenes de OASIS-2 que acondiciona cada estudio, extrae el cerebro con k-means y el atlas MNI152, segmenta los ventrículos laterales y estima el volumen hipocampal con el atlas Harvard-Oxford, y caracteriza la textura periventricular con matrices de coocurrencia 2D y 3D y la transformada wavelet. El método se aplicó al seguimiento longitudinal de cuatro pacientes y a la primera visita de los 150 sujetos del conjunto, con la que se entrenaron clasificadores \textit{random forest} y perceptrón multicapa para distinguir sujetos sin demencia (CDR = 0) de sujetos con demencia (CDR $>$ 0). La segmentación ventricular alcanzó un coeficiente Dice medio de 0,84 frente a segmentaciones manuales, con un error test-retest mediano menor al 0,6\% en los volúmenes. El mejor clasificador obtuvo un AUC de 0,79 en el conjunto de prueba, superior al de los modelos basados en la edad y en el nWBV de OASIS, y la región hipocampal fue la familia de variables más influyente. Los sujetos que desarrollaron demencia durante el estudio recibieron probabilidades intermedias en su primera visita. Una interfaz gráfica integra el procesamiento, las validaciones y un diagnóstico por visita con el MLP.
 
 \section{Introducción}
 
@@ -206,7 +206,7 @@ Para validar la segmentación ventricular se utilizó el conjunto de entrenamien
 \subsection{Acondicionamiento de las imágenes}
 
 \begin{enumerate}
-    \item \textbf{Promediado}: las adquisiciones de cada sesión se alinearon con la primera mediante un registro rígido, usando como similitud la información mutua de Mattes, que evalúa si el brillo de un vóxel en una imagen permite predecir el de la otra sin exigir que sean iguales, optimizada por descenso por gradiente en tres resoluciones. Luego se promediaron vóxel a vóxel para reducir el ruido.
+    \item \textbf{Promediado}: las adquisiciones de cada sesión se alinearon con la primera mediante un registro rígido, con información mutua de Mattes (que no exige que las intensidades sean iguales) optimizada en tres resoluciones. Luego se promediaron vóxel a vóxel para reducir el ruido.
     \item \textbf{Corrección del \textit{bias field}}: el algoritmo N4 (Tustison et al., 2010) estima un campo multiplicativo suave mediante funciones B-spline dentro de una máscara de la cabeza obtenida con Otsu, y la imagen se divide por él.
     \item \textbf{Normalización}: dentro de la cabeza, los percentiles 1 y 99 se llevaron a 0 y 1, para que las intensidades sean comparables entre visitas.
 \end{enumerate}
@@ -217,17 +217,17 @@ Las intensidades de la cabeza se agruparon con k-means en cuatro clases (oscura,
 
 \begin{figure}[H]
     \centering
-    \begin{subfigure}{0.44\textwidth}
+    \begin{subfigure}{0.41\textwidth}
         \includegraphics[width=\textwidth]{Imagenes/TejidoCerebral.png}
     \end{subfigure}\hfill
-    \begin{subfigure}{0.44\textwidth}
+    \begin{subfigure}{0.41\textwidth}
         \includegraphics[width=\textwidth]{Imagenes/banda_textura.png}
     \end{subfigure}
     \caption{Izquierda: extracción del cerebro de OAS2\_0127 (rojo: tejido; celeste: zona intracraneal). Derecha: ventrículos segmentados (amarillo) y banda periventricular de la textura (magenta) en OAS2\_0048.}
     \label{fig:extraccion}
 \end{figure}
 
-El atlas se registra solo en la primera visita, y la zona intracraneal se traslada a las siguientes con un registro rígido, ya que el cráneo no cambia con los años, con avisos de control si el registro es pobre. Como el umbral se recalcula en cada visita, sus variaciones pueden modificar el volumen sin un cambio anatómico. Para cuantificarlo, el tejido de cada visita se midió también con el umbral de la primera, se compararon las tasas de atrofia de ambos criterios y se registraron los centros de k-means; el de la sustancia blanca, que no interviene en el umbral, se usó como testigo de variaciones globales de intensidad.
+El atlas se registra solo en la primera visita, y la zona intracraneal se traslada a las siguientes con un registro rígido, ya que el cráneo no cambia con los años, con avisos de control si el registro es pobre. Como el umbral se recalcula en cada visita, sus variaciones pueden modificar el volumen sin un cambio anatómico. Para cuantificarlo, el tejido de cada visita se midió también con el umbral de la primera, se compararon las tasas de atrofia de ambos criterios y se registraron los centros de k-means.
 
 \subsection{Ventrículos laterales e hipocampo}
 
@@ -245,34 +245,36 @@ Sobre una banda de 4~mm alrededor de los ventrículos, excluyendo el LCR (Figura
 
 Esta versión 2D se complementó con una GLCM 3D, que compara cada vóxel con sus 26 vecinos (13 direcciones), calculada sobre una banda entre 1 y 5~mm del ventrículo y alejada al menos 1~mm de otras regiones de LCR de más de 100 vóxeles. Así se excluyen los vóxeles del borde afectados por volumen parcial, cuya forma además cambia si el ventrículo crece.
 
-Como la GLCM describe la textura a la escala de un vóxel, sobre la misma banda se aplicó la transformada wavelet de Haar estacionaria 3D (Mallat, 1989) de dos niveles, sensibles a variaciones de 1--2~mm y de 2--4~mm. Fuera de la banda se asignó la intensidad media, para que el LCR no aparezca como detalle. En cada nivel se calcularon la energía de detalle $E_n = \frac{1}{|B|}\sum_{i\in B}\sum_{k=1}^{7} d_{n,k}(i)^2$, donde $d_{n,k}$ son los coeficientes de las siete subbandas de detalle, y la energía relativa $E_n/(E_n + A_n)$, donde $A_n$ es la energía de la aproximación. En un volumen sintético, agregar regiones heterogéneas de 2--4~mm aumentó el contraste GLCM un 9\% y triplicó la energía de nivel 2, mientras que una heterogeneidad fina aumentó el contraste un 90\% sin modificar el nivel 2: ambos métodos son complementarios.
+Como la GLCM describe la textura a la escala de un vóxel, sobre la misma banda se aplicó la transformada wavelet de Haar estacionaria 3D (Mallat, 1989) de dos niveles, sensibles a variaciones de 1--2~mm y de 2--4~mm. Fuera de la banda se asignó la intensidad media, para que el LCR no aparezca como detalle. En cada nivel se calcularon la energía de detalle $E_n = \frac{1}{|B|}\sum_{i\in B}\sum_{k=1}^{7} d_{n,k}(i)^2$, donde $d_{n,k}$ son los coeficientes de las siete subbandas de detalle, y la energía relativa $E_n/(E_n + A_n)$, donde $A_n$ es la energía de la aproximación. En un volumen sintético, la heterogeneidad de 2--4~mm triplicó la energía de nivel 2 (contraste GLCM +9\%), y la fina aumentó el contraste un 90\% sin modificarla: ambos métodos son complementarios.
 
 \subsection{Clasificador}
 
 La variable a predecir fue la demencia en la primera visita (CDR = 0 frente a CDR $>$ 0). Se usaron 28 variables por sujeto: edad, sexo, fracción ventricular y asimetría ventricular, proporción de tejido en la zona intracraneal, texturas GLCM 2D y 3D, energías wavelet y tres medidas hipocampales. Los volúmenes se dividieron por la zona intracraneal y se excluyeron las variables clínicas (CDR, MMSE, educación, nivel socioeconómico) y las de OASIS.
 
-Se separaron 30 sujetos de prueba, estratificados por grupo, y con los 120 restantes se entrenaron un \textit{random forest} y un perceptrón multicapa (MLP), con y sin análisis de componentes principales (PCA), ajustando la imputación, la estandarización y el PCA solo con datos de entrenamiento y eligiendo los hiperparámetros por validación cruzada estratificada de 5 particiones, maximizando el área bajo la curva ROC (AUC). Como referencia se ajustaron regresiones logísticas con la edad y con la edad y el nWBV de OASIS. En la prueba se calcularon el AUC (con intervalo de confianza por \textit{bootstrap}), la sensibilidad y la especificidad (umbral de 0,5), y el procedimiento se repitió con 10 divisiones distintas. La importancia de las variables se estimó por permutación, también por familias de variables correlacionadas, y las probabilidades de los 14 \textit{converted}, calculadas sin haberlos visto, se compararon con las de sanos y dementes mediante la prueba de Mann-Whitney.
+Se separaron 30 sujetos de prueba, estratificados por grupo, y con los 120 restantes se entrenaron un \textit{random forest} y un perceptrón multicapa (MLP), con y sin análisis de componentes principales (PCA), ajustando todo el preprocesamiento solo con datos de entrenamiento y eligiendo los hiperparámetros por validación cruzada estratificada de 5 particiones según el área bajo la curva ROC (AUC). Como referencia se ajustaron regresiones logísticas con la edad y con la edad y el nWBV de OASIS. En la prueba se calcularon el AUC (con intervalo de confianza por \textit{bootstrap}), la sensibilidad y la especificidad (umbral de 0,5), y el procedimiento se repitió con 10 divisiones distintas. La importancia de las variables se estimó por permutación, también por familias de variables correlacionadas, y las probabilidades de los 14 \textit{converted}, calculadas sin haberlos visto, se compararon con las de sanos y dementes mediante la prueba de Mann-Whitney.
 
 \subsection{Validación}
 
 \begin{itemize}
-    \item \textbf{Concordancia con OASIS}: cociente entre la tasa anual de cambio del nWBV propio (tejido sobre eTIV) y la del nWBV publicado, y análisis de Bland-Altman (sesgo medio y límites $\overline{d} \pm 1{,}96\,s_d$).
+    \item \textbf{Concordancia con OASIS}: cociente entre la pendiente anual del nWBV propio (tejido sobre eTIV) y la del nWBV publicado, y análisis de Bland-Altman (sesgo medio y límites $\overline{d} \pm 1{,}96\,s_d$).
     \item \textbf{Test-retest}: diferencia entre dos adquisiciones de una misma sesión (\texttt{mpr-1} y \texttt{mpr-2}), en las dos primeras visitas de los cuatro pacientes ($n = 8$), para los volúmenes y las 18 características de textura.
     \item \textbf{Variabilidad entre visitas}: desvío de los residuos de la regresión lineal de cada volumen, $s_e = \sqrt{\sum_i (V_i - \hat{V}_i)^2/(N-2)}$, que incluye el error de registro y reposicionamiento.
-    \item \textbf{Exactitud ventricular}: coeficiente Dice, $D = 2|A \cap B|/(|A| + |B|)$, y correlación de volúmenes frente a MRBrainS18. La referencia manual incluye todos los ventrículos, mientras que el método mide solo los laterales.
+    \item \textbf{Exactitud ventricular}: coeficiente Dice, $D = 2|A \cap B|/(|A| + |B|)$, y correlación de volúmenes frente a MRBrainS18.
 \end{itemize}
 
-El procesamiento se implementó en Python (NumPy, SciPy, SimpleITK, nibabel, nilearn, scikit-image, PyWavelets, scikit-learn y pandas). Una interfaz gráfica en PySide6 muestra los resultados de cada etapa y la probabilidad de demencia de cada sujeto junto con su diagnóstico clínico.
+El procesamiento se implementó en Python (NumPy, SciPy, SimpleITK, nibabel, nilearn, scikit-image, PyWavelets, scikit-learn y pandas). Una interfaz gráfica en PySide6 procesa el paciente y las visitas elegidas, con validaciones opcionales (OASIS, test-retest, MRBrainS18 y filtros), muestra los resultados de cada etapa y del clasificador, que puede reentrenarse, y genera un reporte en PDF.
+
+\textbf{Diagnóstico.} El módulo de diagnóstico de la interfaz aplica a cada visita el MLP, el modelo de mayor AUC, e informa la probabilidad de demencia, la clasificación (umbral de 0,5) y el CDR real. En la primera visita de un sujeto de entrenamiento se usa su probabilidad de validación cruzada; sus visitas posteriores, predichas por el modelo final, son solo ilustrativas. Para explicar la predicción, se informa el percentil del paciente frente a la cohorte en las diez variables más importantes del \textit{random forest}.
 
 \section{Resultados}
 
 \subsection{Validación del método}
 
-La Tabla~\ref{tab:validacion} resume las validaciones. La segmentación ventricular alcanzó un Dice medio de 0,84 y una correlación de volúmenes de $r = 0{,}98$, aunque el volumen fue en promedio un 19\% menor que la referencia, en parte porque esta incluye el tercer y el cuarto ventrículo (Figura~\ref{fig:mrbrains}). En uno de los siete sujetos el atlas se registró de forma incorrecta, lo que fue detectado por el control de calidad. En el fantoma con ruido Rician, el gaussiano de 0,6~mm fue el mejor compromiso entre reducción del ruido y conservación de los bordes, y se mantuvo ese filtro.
+La Tabla~\ref{tab:validacion} resume las validaciones. La segmentación ventricular alcanzó un Dice medio de 0,84 y una correlación de volúmenes de $r = 0{,}98$, aunque el volumen fue en promedio un 19\% menor que la referencia, en parte porque esta incluye el tercer y el cuarto ventrículo (Figura~\ref{fig:mrbrains}). En el fantoma con ruido Rician, el gaussiano de 0,6~mm fue el mejor compromiso entre reducción del ruido y conservación de los bordes, y se mantuvo ese filtro.
 
-\begin{figure}[H]
+\begin{figure}[!htb]
     \centering
-    \includegraphics[width=0.46\textwidth]{../Resultados/Graficos/ValidacionMRBrainS/ventriculos_sujeto_1.png}
+    \includegraphics[width=0.42\textwidth]{../Resultados/Graficos/ValidacionMRBrainS/ventriculos_sujeto_1.png}
     \caption{Segmentación ventricular manual (verde) y automática (rojo) en tres cortes de un sujeto de MRBrainS18.}
     \label{fig:mrbrains}
 \end{figure}
@@ -286,10 +288,10 @@ La Tabla~\ref{tab:validacion} resume las validaciones. La segmentación ventricu
         \textbf{Validación} & \textbf{Medida} & \textbf{Resultado} \\
         \midrule
         MRBrainS18 ($n=7$) & Dice medio (rango) / correlación & 0,84 (0,74--0,91) / $r = 0{,}98$ \\
-        Test-retest ($n=8$) & Tejido / ventrículos & 6,9~ml (0,55\%) / 0,22~ml (0,48\%) \\
+        Test-retest ($n=8$) & Tejido / ventrículos & 6,3~ml (0,55\%) / 0,19~ml (0,37\%) \\
          & GLCM 2D / GLCM 3D / wavelets & 0,91--2,46 / 0,45--2,79 / 1,92--3,45\% \\
         Concordancia con OASIS & Tasa propia / tasa de OASIS & 1,02 (\textit{converted}); 1,18 (sano); 1,27 y 1,56 (dementes) \\
-         & Bland-Altman nWBV (OAS2\_0070) & $r = 0{,}87$; sesgo $+5{,}05$ p.p.; LdA [3,75; 6,34] \\
+         & Bland-Altman nWBV (sesgo; LdA) & 0070: $+5{,}05$ [3,75; 6,34]; 0127: $-3{,}57$ [$-5{,}13$; $-2{,}01$] p.p. \\
         Entre visitas (OAS2\_0070) & Desvío de residuos (tejido / ventrículos) & 17,8~ml / 0,97~ml \\
         Ruido Rician ($\sigma = 0{,}08$) & Dice / error volumétrico & sin filtro 0,56 / +121\%; gauss 0,6~mm 0,98 / $-4{,}3$\% \\
         \bottomrule
@@ -298,7 +300,7 @@ La Tabla~\ref{tab:validacion} resume las validaciones. La segmentación ventricu
     \label{tab:validacion}
 \end{table}
 
-El nWBV propio sobreestimó sistemáticamente el de OASIS (sesgo de $+5$ puntos porcentuales), pero con alta correlación, por lo que se compararon tasas de cambio y no valores absolutos. La GLCM 3D fue más repetible que la 2D en cinco de las siete características, y las energías wavelet relativas, más que las absolutas.
+La diferencia con el nWBV de OASIS fue casi constante en cada paciente pero distinta entre ellos ($+5{,}05$ y $-3{,}57$ puntos porcentuales en OAS2\_0070 y OAS2\_0127), con $r = 0{,}87$ y $0{,}96$, por lo que se compararon tasas y no valores absolutos. El peor par test-retest (OAS2\_0127, MR1) difirió 8,2\% en el tejido y solo 0,19\% en los ventrículos. La GLCM 3D fue más repetible que la 2D en cinco de las siete características, y las energías wavelet relativas, más que las absolutas.
 
 \subsection{Seguimiento longitudinal}
 
@@ -320,7 +322,7 @@ El nWBV propio sobreestimó sistemáticamente el de OASIS (sesgo de $+5$ puntos 
 \label{tab:pacientes}
 \end{table}
 
-El paciente sano presentó la menor atrofia y la menor expansión ventricular, y OAS2\_0048, las mayores, junto con la mayor caída del MMSE (de 19 a 4 en 3,4 años). En OAS2\_0070, el volumen hipocampal fue de 7,09~ml en la primera visita y disminuyó de forma sostenida (6,89~ml en MR2 y 6,57~ml en MR5). En la textura 3D sin borde, el contraste fue cerca de la mitad del 2D (4,16 frente a 7,44 en una visita de OAS2\_0070), lo que indica que una parte importante de la heterogeneidad medida antes provenía del volumen parcial del borde ventricular.
+El paciente sano presentó la menor atrofia y la menor expansión ventricular, y OAS2\_0048, las mayores, junto con la mayor caída del MMSE (de 19 a 4 en 3,4 años). En OAS2\_0070, el volumen hipocampal fue de 7,09~ml en la primera visita y disminuyó de forma sostenida (6,89~ml en MR2 y 6,57~ml en MR5). El contraste 3D sin borde fue cerca de la mitad del 2D (4,16 frente a 7,44 en OAS2\_0070): buena parte de la heterogeneidad 2D provenía del volumen parcial del borde ventricular.
 
 El umbral de tejido de OAS2\_0070 varió 0,01 entre visitas (coeficiente de variación del 2,1\%), lo que modificó el volumen de tejido hasta en 20,8~ml (1,6\%). La tasa de atrofia fue de $-0{,}05$\%/año con el umbral de cada visita y de $+0{,}18$\%/año con el umbral fijo de la primera. Como un aumento del volumen cerebral no es fisiológico, el umbral fijo no es una referencia válida, y k-means compensa, al menos en parte, variaciones globales de intensidad.
 
@@ -333,10 +335,10 @@ El umbral de tejido de OAS2\_0070 varió 0,01 entre visitas (coeficiente de vari
         \toprule
         \textbf{Modelo} & \textbf{AUC (IC 95\%)} & \textbf{AUC VC} & \textbf{Sensib.} & \textbf{Especif.} \\
         \midrule
-        Random forest           & 0,71 (0,50--0,88) & 0,82 & 0,38 & 0,82 \\
-        Random forest + PCA     & 0,73 (0,53--0,90) & 0,79 & 0,31 & 0,82 \\
+        Random forest           & 0,69 (0,48--0,87) & 0,81 & 0,31 & 0,82 \\
+        Random forest + PCA     & 0,70 (0,51--0,88) & 0,80 & 0,46 & 0,82 \\
         MLP                     & 0,79 (0,61--0,92) & 0,86 & 0,38 & 0,88 \\
-        MLP + PCA               & 0,74 (0,55--0,90) & 0,86 & 0,38 & 0,82 \\
+        MLP + PCA               & 0,75 (0,55--0,91) & 0,86 & 0,38 & 0,82 \\
         Referencia: edad        & 0,51 (0,29--0,72) & 0,53 & 0,08 & 0,88 \\
         Referencia: edad + nWBV & 0,53 (0,32--0,75) & 0,77 & 0,38 & 0,76 \\
         \bottomrule
@@ -347,33 +349,32 @@ El umbral de tejido de OAS2\_0070 varió 0,01 entre visitas (coeficiente de vari
 
 \begin{figure}[!htb]
     \centering
-    \begin{subfigure}[b]{0.28\textwidth}
+    \begin{subfigure}[b]{0.26\textwidth}
         \includegraphics[width=\textwidth]{../Resultados/Clasificacion/curvas_roc.png}
     \end{subfigure}\hfill
-    \begin{subfigure}[b]{0.6\textwidth}
+    \begin{subfigure}[b]{0.56\textwidth}
         \includegraphics[width=\textwidth]{../Resultados/Clasificacion/converted_probabilidades.png}
     \end{subfigure}
     \caption{Izquierda: curvas ROC en el conjunto de prueba. Derecha: probabilidad de demencia asignada en la primera visita, por grupo de evolución, a cada sujeto sin haberlo visto en el entrenamiento.}
     \label{fig:roc}
 \end{figure}
 
-Todos los modelos de imagen, con o sin PCA, superaron a la edad y al nWBV de OASIS (Tabla~\ref{tab:clasificacion} y Figura~\ref{fig:roc}, izquierda). El MLP obtuvo el mayor AUC (0,79 en la prueba y 0,83 $\pm$ 0,07 en 10 divisiones distintas, frente a 0,71 $\pm$ 0,10 de la edad y el nWBV), con un rango de 0,75 a 0,98 según qué sujetos integran la prueba. La familia hipocampal fue la de mayor importancia. Los \textit{converted} recibieron en su primera visita probabilidades intermedias entre los sanos estables y los dementes (Figura~\ref{fig:roc}, derecha), aunque la diferencia con los sanos no fue estadísticamente significativa ($p = 0{,}18$ a $0{,}41$).
+Todos los modelos de imagen, con o sin PCA, superaron a la edad y al nWBV de OASIS (Tabla~\ref{tab:clasificacion} y Figura~\ref{fig:roc}, izquierda). El MLP obtuvo el mayor AUC (0,79 en la prueba y 0,83 $\pm$ 0,07 en 10 divisiones distintas, frente a 0,71 $\pm$ 0,10 de la edad y el nWBV), con un rango de 0,75 a 0,98 según qué sujetos integran la prueba. La familia hipocampal fue la de mayor importancia. Los \textit{converted} recibieron en su primera visita probabilidades intermedias entre los sanos estables y los dementes (Figura~\ref{fig:roc}, derecha), aunque la diferencia con los sanos no fue estadísticamente significativa ($p = 0{,}18$ a $0{,}40$). En el diagnóstico, el MLP asignó a OAS2\_0127 un 59\% en su primera visita (CDR 0, sin haberlo visto), frente a 41\% y 38\% de las referencias, con su ocupación hipocampal en el percentil 16 de los sanos; con CDR 0,5, sus visitas siguientes recibieron 55, 47, 74 y 80\%.
 
 \section{Conclusiones}
 
 \subsection{Discusión}
 
-Se cumplieron los objetivos de segmentación (Dice 0,84, $r = 0{,}98$), repetibilidad (0,55\% y 0,48\%), detectabilidad (cambio ventricular de 16 a 97 veces el error) y concordancia (cocientes de 1,02 a 1,56), y clasificación (AUC de 0,79 frente a 0,51 de la edad). Aunque el error test-retest relativo fue similar para tejido y ventrículos, los ventrículos cambian más rápido (2 a 9\% anual, frente a 0,6 a 2,2\%), por lo que su crecimiento fue prácticamente monótono, mientras que el tejido fluctuó. Lo mismo muestran el análisis entre visitas y la sensibilidad al umbral, cuyo efecto sobre el tejido es comparable a la atrofia anual de un sujeto sano. Por eso las tendencias se estimaron por regresión sobre todas las visitas. El paciente sano también mostró expansión ventricular, compatible con el envejecimiento normal, pero OAS2\_0048 la presentó a una velocidad cuatro veces mayor.
+Se cumplieron los objetivos de segmentación (Dice 0,84, $r = 0{,}98$), repetibilidad (0,55\% y 0,37\%), detectabilidad (cambio ventricular de 16 a 97 veces el error) y concordancia (cocientes de 1,02 a 1,56), y clasificación (AUC de 0,79 frente a 0,51 de la edad). Aunque el error test-retest relativo fue similar para tejido y ventrículos, los ventrículos cambian más rápido (2 a 10\% anual, frente a 0,6 a 2,2\%), por lo que su crecimiento fue prácticamente monótono, mientras que el tejido fluctuó. Lo mismo muestran el análisis entre visitas y el del umbral, cuyo efecto sobre el tejido es comparable a la atrofia anual de un sano; por eso las tendencias se estimaron por regresión. El paciente sano también mostró expansión ventricular, compatible con el envejecimiento normal, pero OAS2\_0048 la presentó a una velocidad cuatro veces mayor.
 
-En la clasificación, la región hipocampal fue la más influyente, en concordancia con que es de las primeras estructuras afectadas por la enfermedad. Los ventrículos, el marcador más robusto en el seguimiento de un paciente, discriminan menos entre sujetos porque su tamaño varía mucho entre personas. La baja sensibilidad se debe a los sujetos con CDR 0,5, cuyos cambios se superponen con los del envejecimiento normal. Que los \textit{converted} reciban probabilidades intermedias sugiere que el modelo capta cambios previos al diagnóstico clínico, aunque 14 sujetos no alcanzan para confirmarlo. Por último, la textura 3D sin borde fue más repetible que la 2D, aunque sus cambios no pueden atribuirse solo al tejido, ya que la banda se redefine en cada visita.
+En la clasificación, la región hipocampal fue la más influyente, en concordancia con que es de las primeras estructuras afectadas por la enfermedad. Los ventrículos, el marcador más robusto en el seguimiento de un paciente, discriminan menos entre sujetos porque su tamaño varía mucho entre personas. La baja sensibilidad se debe a los sujetos con CDR 0,5, cuyos cambios se superponen con los del envejecimiento normal. Que los \textit{converted} reciban probabilidades intermedias sugiere que el modelo capta cambios previos al diagnóstico clínico, aunque 14 sujetos no alcanzan para confirmarlo (OAS2\_0127 es solo un ejemplo). Por último, los cambios de la textura 3D no pueden atribuirse solo al tejido, ya que la banda se redefine en cada visita.
 
 \subsection{Limitaciones}
 
 \begin{itemize}
-    \item El análisis longitudinal (cuatro pacientes, OAS2\_0087 con solo dos visitas) es descriptivo, y en la cohorte del clasificador (150 sujetos, 30 de prueba) los resultados dependen de la división; la proporción de sujetos con CDR 0,5 limita la sensibilidad.
-    \item El índice hipocampal proviene de una región de atlas registrada en forma afín, no de una segmentación individual validada, y la fracción y la ocupación resultan casi redundantes.
-    \item El test-retest no incluye el error entre visitas (registro y reposicionamiento), que puede alcanzar varios puntos porcentuales en el tejido.
-    \item La ubicación inicial del atlas puede fallar en imágenes con poco ruido, como las de 3~T (1 de 7 sujetos de MRBrainS18), y los resultados varían cerca de un 1\% entre ejecuciones (registro en paralelo).
+    \item El análisis longitudinal (cuatro pacientes) es descriptivo; en el clasificador (150 sujetos, 30 de prueba) los resultados dependen de la división, y los CDR 0,5 limitan la sensibilidad.
+    \item El índice hipocampal proviene de una región de atlas con registro afín, no de una segmentación validada, y la fracción y la ocupación son casi redundantes.
+    \item El test-retest no incluye el error entre visitas (registro y reposicionamiento), que puede alcanzar varios puntos porcentuales en el tejido. La ubicación del atlas puede fallar en imágenes con poco ruido (1 de 7 sujetos de MRBrainS18, detectado por el control de calidad), y los resultados varían cerca de un 1\% entre ejecuciones.
 \end{itemize}
 
 \clearpage
